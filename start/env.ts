@@ -21,6 +21,28 @@ function snowflake(key: string, value?: string): string {
 }
 
 /**
+ * URL http(s). Le validateur `format: 'url'` d'AdonisJS refuse les noms
+ * d'hôte avec un underscore, or les conteneurs Docker en ont souvent
+ * (`http://firefly_iii_core:8080`) : on s'appuie sur le parseur WHATWG.
+ */
+function httpUrl(key: string, value?: string): string {
+  let parsed: URL | null = null
+  try {
+    parsed = value ? new URL(value) : null
+  } catch {
+    parsed = null
+  }
+  if (!parsed || !['http:', 'https:'].includes(parsed.protocol)) {
+    throw new Error(`${key} doit être une URL http(s), par exemple http://firefly_iii_core:8080`)
+  }
+  return value!
+}
+
+function optionalHttpUrl(key: string, value?: string): string | undefined {
+  return value ? httpUrl(key, value) : undefined
+}
+
+/**
  * Date au format AAAA-MM-JJ.
  */
 function isoDate(key: string, value?: string): string {
@@ -40,7 +62,7 @@ export default await Env.create(new URL('../', import.meta.url), {
 
   // App
   APP_KEY: Env.schema.secret(),
-  APP_URL: Env.schema.string({ format: 'url', tld: false }),
+  APP_URL: httpUrl,
 
   // Base SQLite (chemin du fichier, relatif à la racine de l'app)
   DB_PATH: Env.schema.string(),
@@ -54,11 +76,11 @@ export default await Env.create(new URL('../', import.meta.url), {
   CHANNEL_LOGS: snowflake,
 
   // Firefly III
-  FIREFLY_URL: Env.schema.string({ format: 'url', tld: false }),
-  FIREFLY_PUBLIC_URL: Env.schema.string({ format: 'url', tld: false }),
+  FIREFLY_URL: httpUrl,
+  FIREFLY_PUBLIC_URL: httpUrl,
   FIREFLY_TOKEN: Env.schema.secret(),
   FIREFLY_WEBHOOK_SECRET: Env.schema.secret.optional(),
-  FIREFLY_WEBHOOK_URL: Env.schema.string.optional({ format: 'url', tld: false }),
+  FIREFLY_WEBHOOK_URL: optionalHttpUrl,
 
   // Métier
   ALERT_THRESHOLD: Env.schema.number(),
