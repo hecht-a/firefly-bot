@@ -1,0 +1,597 @@
+<title>Firefly Bot · Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Sora:wght@500;600;700&display=swap">
+<style>
+/* Mise en page : colonne de lecture centrée, sommaire latéral collant sur grand écran. */
+:root {
+  --bg: #f6f7f4;
+  --surface: #ffffff;
+  --fg: #1d2420;
+  --muted: #5d6b63;
+  --line: #d9e0da;
+  --accent: #0f7a5c;
+  --accent-soft: #e2f1eb;
+  --warn: #a5560b;
+  --code-bg: #eef1ed;
+  --font-display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111613; --surface: #171e1a; --fg: #e3e9e4; --muted: #96a69c; --line: #2a352f;
+    --accent: #4cc99c; --accent-soft: #183028; --warn: #e0a15a; --code-bg: #1c2520; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111613; --surface: #171e1a; --fg: #e3e9e4; --muted: #96a69c; --line: #2a352f;
+  --accent: #4cc99c; --accent-soft: #183028; --warn: #e0a15a; --code-bg: #1c2520; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font: 16px/1.65 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.shell { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; padding-block: 48px 96px; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 14px; }
+nav.toc p { font: 600 12px/1 var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; counter-reset: s; }
+nav.toc a { color: var(--muted); text-decoration: none; }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--accent); }
+main { min-width: 0; }
+header.intro { border-bottom: 1px solid var(--line); padding-bottom: 28px; margin-bottom: 8px; }
+.eyebrow { font: 600 12px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+h1 { font: 700 clamp(2rem, 4vw, 2.8rem)/1.15 var(--font-display); margin: 12px 0 16px; text-wrap: balance; }
+h2 { font: 600 1.6rem/1.25 var(--font-display); margin: 56px 0 12px; text-wrap: balance; scroll-margin-top: 24px; }
+h3 { font: 600 1.1rem/1.3 var(--font-display); margin: 28px 0 8px; }
+p, li { max-width: 68ch; }
+.lede { font-size: 1.1rem; color: var(--muted); }
+code, kbd { font: 0.88em var(--font-mono); background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--accent); }
+.stack { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.chip { font: 500 13px/1 var(--font-mono); border: 1px solid var(--line); background: var(--surface); padding: 7px 10px; border-radius: 999px; }
+figure { margin: 20px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; }
+figcaption { font-size: 13px; color: var(--muted); margin-top: 10px; }
+pre.mermaid { margin: 0; background: transparent; min-width: 560px; }
+.table-wrap { overflow-x: auto; margin: 16px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font: 600 12px/1.2 var(--font-display); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+td code { white-space: nowrap; }
+.callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 20px 0; max-width: 72ch; }
+.callout.warn { border-color: var(--warn); }
+.callout strong { font-family: var(--font-display); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 16px 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.card h3 { margin-top: 0; }
+.card p { margin: 6px 0 0; font-size: 14.5px; }
+ol.steps li { margin-bottom: 6px; }
+@media (max-width: 860px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: 28px 64px; }
+  nav.toc { position: static; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: var(--surface); }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="shell">
+<nav class="toc" aria-label="Sommaire">
+  <p>Sommaire</p>
+  <ol>
+    <li><a href="#vue">Vue d'ensemble</a></li>
+    <li><a href="#couches">Les couches</a></li>
+    <li><a href="#classes">Diagramme de classes</a></li>
+    <li><a href="#f1">Parcours d'une transaction</a></li>
+    <li><a href="#clic">Un clic sur un bouton</a></li>
+    <li><a href="#regle">Créer une règle</a></li>
+    <li><a href="#donnees">Données SQLite</a></li>
+    <li><a href="#idempotence">Idempotence</a></li>
+    <li><a href="#planning">Planning et commandes</a></li>
+    <li><a href="#erreurs">Erreurs et pannes</a></li>
+    <li><a href="#fichiers">Carte des fichiers</a></li>
+    <li><a href="#etendre">Ajouter une fonctionnalité</a></li>
+    <li><a href="#limites">Limites connues</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="intro">
+  <div class="eyebrow">firefly-bot · AdonisJS v7 · Firefly III 6.7.12</div>
+  <h1>Comment le bot Firefly est construit</h1>
+  <p class="lede">Un bot Discord qui reçoit les nouvelles transactions de Firefly III, les signale dans <code>#finances</code> avec des boutons, et agit directement dans Firefly via son API : affecter un budget, créer une règle, ignorer. Il remplace <code>firefly-notify.py</code> et les notifications ntfy.</p>
+  <div class="stack">
+    <span class="chip">Node 26 · TypeScript strict</span>
+    <span class="chip">AdonisJS 7</span>
+    <span class="chip">discord.js 14</span>
+    <span class="chip">Lucid + SQLite</span>
+    <span class="chip">@adonisjs/queue</span>
+    <span class="chip">@adonisjs/cache</span>
+    <span class="chip">VineJS</span>
+    <span class="chip">Japa</span>
+  </div>
+</header>
+
+<section id="vue">
+<h2>Vue d'ensemble</h2>
+<p>Une image Docker, lancée en deux conteneurs qui partagent le même fichier SQLite :</p>
+<ul>
+  <li><strong>firefly-bot</strong> (le serveur) garde la connexion à la gateway Discord, reçoit les clics et les commandes slash, expose <code>POST /webhooks/firefly</code> et <code>GET /health</code> sur le port 3333 du réseau Docker interne, et enregistre le planning au démarrage.</li>
+  <li><strong>firefly-bot-worker</strong> lance <code>node ace queue:work</code> : il exécute les jobs différés (analyse d'une transaction 30 s après le webhook) et les tâches planifiées (passage horaire, tri, rapport, rappel).</li>
+</ul>
+<p>Le worker n'ouvre pas de gateway Discord : il poste ses messages par l'API REST de Discord. Seul le serveur reçoit les interactions.</p>
+<figure>
+<pre class="mermaid">
+flowchart LR
+  subgraph Discord
+    GW[Gateway<br/>interactions]
+    REST[API REST<br/>messages]
+  end
+  subgraph VPS["VPS · réseau firefly_firefly_iii"]
+    subgraph bot["firefly-bot (serveur)"]
+      DS[DiscordService]
+      WH[POST /webhooks/firefly]
+      HC[GET /health]
+      SCH[start/scheduler.ts]
+    end
+    subgraph worker["firefly-bot-worker"]
+      QW[queue:work]
+    end
+    DB[(SQLite WAL<br/>./data)]
+    FF[Firefly III<br/>firefly_iii_core:8080]
+    CRON[cron hôte 21:30<br/>firefly-import.sh]
+  end
+  GW <--> DS
+  FF -- webhook STORE_TRANSACTION --> WH
+  WH -- job différé 30 s --> DB
+  SCH -- planning --> DB
+  DB --> QW
+  QW -- REST --> REST
+  DS -- REST --> REST
+  DS -- API v1 --> FF
+  QW -- API v1 --> FF
+  CRON -- docker exec<br/>firefly:import-result --> bot
+</pre>
+<figcaption>Aucun port publié sur l'hôte : Firefly joint le bot par son nom de conteneur sur le réseau Docker.</figcaption>
+</figure>
+</section>
+
+<section id="couches">
+<h2>Les couches</h2>
+<p>La règle qui structure le code : <strong>la logique métier ne connaît pas discord.js</strong>. Les fonctionnalités produisent des messages neutres (embeds, boutons, listes) ; une couche d'adaptation les traduit pour Discord. On peut ainsi tester les fonctionnalités avec de faux clients, sans Discord.</p>
+<div class="grid2">
+  <div class="card"><h3>Entrées</h3><p>Contrôleur du webhook, commandes slash, boutons et modals (<code>app/discord/interactions</code>), commandes Ace (<code>commands/</code>), jobs (<code>app/jobs</code>).</p></div>
+  <div class="card"><h3>Fonctionnalités</h3><p><code>app/features</code> : une classe par fonctionnalité F1 à F7. Elles lisent Firefly, décident, et renvoient ou postent des <code>Message</code>.</p></div>
+  <div class="card"><h3>Rendu</h3><p><code>app/embeds</code> : fonctions pures qui fabriquent les messages (couleurs, champs, boutons). <code>app/lib</code> : formatage, périodes, analyse des libellés, signature.</p></div>
+  <div class="card"><h3>Infrastructure</h3><p><code>FireflyClient</code> (HTTP), <code>Notifier</code> (REST Discord), <code>DiscordService</code> (gateway), modèles Lucid, cache, queue.</p></div>
+</div>
+<p>Les dépendances passent par le conteneur IoC d'AdonisJS : les classes marquées <code>@inject()</code> reçoivent leurs services dans le constructeur. Les providers (<code>providers/</code>) créent les singletons : <code>FireflyClient</code>, <code>Notifier</code>, <code>ErrorReporter</code>, <code>DiscordService</code>. Dans les tests, <code>app.container.swap()</code> remplace un service par un faux.</p>
+</section>
+
+<section id="classes">
+<h2>Diagramme de classes</h2>
+<p>Les classes principales et leurs dépendances (injectées par le constructeur). Les fonctions pures exportées à côté de certaines classes (<code>classify</code>, <code>computeReport</code>, <code>labelsRule</code>…) n'apparaissent pas ici ; elles sont décrites plus bas.</p>
+<figure>
+<pre class="mermaid">
+classDiagram
+  direction LR
+
+  class FireflyClient {
+    +isAvailable bool
+    +listTransactions(type, start, end) Transaction[]
+    +getJournal(journalId) Transaction
+    +setJournalBudget(groupId, journalId, budgetId)
+    +storeWithdrawal(input) Transaction
+    +listAccounts(type)
+    +listBudgets(period) / listBudgetLimits()
+    +listBills(period) / listBillTransactions()
+    +listRuleGroups() / listRulesInGroup()
+    +createRule(rule) / triggerRule(id, period)
+    +insight(kind, period) InsightEntry[]
+    +listWebhooks() / createWebhook()
+    +ping()
+    +paginate(path, query)
+    +request(method, path, options)
+    «event» unavailable / recovered
+  }
+  class Notifier {
+    +send(OutgoingMessage) SentMessage
+    +edit(SentMessage, Message)
+    +log(message)
+  }
+  class DiscordService {
+    +register(commands, handlers)
+    +start() / stop()
+    -dispatch(interaction)
+    -onCommand / onComponent / onModal
+  }
+  class ErrorReporter {
+    +report(context, error)
+  }
+  class FireflyCatalog {
+    +activeBudgets() NamedRef[]
+    +budget(id) / budgetByName(name)
+    +assetAccounts()
+    +ruleGroupId(title)
+    +invalidate()
+  }
+  class BudgetStatusService {
+    +compute(period) BudgetStatus[]
+  }
+
+  class TransactionAlerts {
+    +analyzeJournal(journalId)
+    +runPass(days)
+    +process(transaction) bool
+    +assignBudget(journalId, budgetId, user)
+    +ignore(journalId, user)
+    +resolvedMessage(journalId, resolution, user)
+  }
+  class RuleCreator {
+    +create(RuleRequest) CreatedRules
+  }
+  class BudgetAlerts { +run() int }
+  class BillAlerts { +run() int }
+  class Triage {
+    +build() OutgoingMessage
+    +suggestions()
+  }
+  class MonthlyReport {
+    +build(month) OutgoingMessage
+    +compute(month) Report
+  }
+  class ConsentReminder { +run() bool }
+  class ImportResult { +build(outcome) OutgoingMessage }
+  class Overview {
+    +balances() Message
+    +budgets(month) Message
+  }
+  class Check { +run() CheckSummary }
+
+  class AnalyzeTransactionJob { +execute() }
+  class ScheduledTaskJob { +execute() }
+  class FireflyWebhooksController { +store(ctx, queue) }
+  class TransactionQueue { +enqueue(journalId) }
+  class WebhookRegistrar { +ensure() }
+
+  FireflyCatalog --> FireflyClient
+  BudgetStatusService --> FireflyClient
+  ErrorReporter --> Notifier
+  DiscordService --> ErrorReporter
+  TransactionAlerts --> FireflyClient
+  TransactionAlerts --> Notifier
+  TransactionAlerts --> FireflyCatalog
+  RuleCreator --> FireflyClient
+  RuleCreator --> FireflyCatalog
+  BudgetAlerts --> BudgetStatusService
+  BudgetAlerts --> Notifier
+  BillAlerts --> FireflyClient
+  BillAlerts --> Notifier
+  Triage --> FireflyClient
+  Triage --> FireflyCatalog
+  MonthlyReport --> FireflyClient
+  MonthlyReport --> FireflyCatalog
+  ConsentReminder --> Notifier
+  Overview --> BudgetStatusService
+  Check --> TransactionAlerts
+  Check --> BudgetAlerts
+  Check --> BillAlerts
+  Check --> ErrorReporter
+  AnalyzeTransactionJob --> TransactionAlerts
+  ScheduledTaskJob ..> Check : via tasks.ts
+  ScheduledTaskJob ..> Triage
+  ScheduledTaskJob ..> MonthlyReport
+  ScheduledTaskJob ..> ConsentReminder
+  FireflyWebhooksController --> TransactionQueue
+  TransactionQueue ..> AnalyzeTransactionJob : dispatch
+  WebhookRegistrar --> FireflyClient
+</pre>
+<figcaption>Flèche pleine : dépendance injectée. Pointillés : appel indirect (dispatch d'un job, résolution par le conteneur).</figcaption>
+</figure>
+
+<h3>Le contrat entre Discord et les fonctionnalités</h3>
+<p>Défini dans <code>app/discord/types.ts</code> et <code>app/types/messages.ts</code>, sans aucun type discord.js :</p>
+<figure>
+<pre class="mermaid">
+classDiagram
+  direction LR
+  class SlashCommand {
+    name
+    description
+    options CommandOption[]
+    ephemeral bool
+    handle(ctx) InteractionResult
+    autocomplete(option, value)
+  }
+  class ComponentHandler {
+    prefix
+    kind button | select | modal
+    defer update | reply | none
+    handle(ctx) InteractionResult
+  }
+  class ComponentContext {
+    user InteractionUser
+    customId
+    args string[]
+    values string[]
+    fields Record
+    message ref | null
+  }
+  class InteractionResult {
+    update(message)
+    reply(message, ephemeral)
+    modal(modal)
+    none
+  }
+  class Message {
+    content
+    embeds Embed[]
+    components ComponentRow[]
+  }
+  class OutgoingMessage {
+    channel finances | reports | logs
+  }
+  Message <|-- OutgoingMessage
+  ComponentHandler ..> ComponentContext
+  ComponentHandler ..> InteractionResult
+  SlashCommand ..> InteractionResult
+  InteractionResult ..> Message
+</pre>
+<figcaption><code>render.ts</code> traduit <code>Message</code> et <code>Modal</code> en JSON Discord en respectant ses limites (25 champs, 25 options, 5 lignes, longueurs).</figcaption>
+</figure>
+<p>Le <code>customId</code> d'un composant porte toute l'information nécessaire : <code>budget:&lt;journalId&gt;</code>, <code>ignore:&lt;journalId&gt;</code>, <code>rule:&lt;journalId&gt;</code>, <code>rulem:&lt;journalId&gt;</code> (modal), <code>trule:&lt;mot-clé&gt;</code> (tri). <code>DiscordService</code> découpe sur <code>:</code>, retrouve le gestionnaire par <code>kind:prefix</code> et lui passe les arguments. C'est pour ça qu'un bouton fonctionne encore après un redémarrage.</p>
+</section>
+
+<section id="f1">
+<h2>Parcours d'une nouvelle transaction (F1)</h2>
+<figure>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant FF as Firefly
+  participant C as Contrôleur webhook
+  participant Q as Queue (SQLite)
+  participant W as Worker
+  participant TA as TransactionAlerts
+  participant DB as SQLite
+  participant D as Discord REST
+  FF->>C: POST /webhooks/firefly (Signature t=…,v1=…)
+  C->>C: middleware : HMAC-SHA3-256(secret, "t.body")
+  alt signature absente ou fausse
+    C-->>FF: 401
+  else valide
+    C->>C: VineJS : trigger, content.transactions[]
+    C->>Q: AnalyzeTransactionJob.in("30s").dedup(journalId)
+    C-->>FF: 202
+  end
+  Note over Q,W: 30 s plus tard, les règles Firefly ont tourné
+  W->>TA: analyzeJournal(journalId)
+  TA->>FF: GET /transaction-journals/{id}
+  TA->>TA: classify() : review / large / clean
+  TA->>DB: INSERT seen_journals (clé primaire)
+  alt déjà vu
+    TA-->>W: rien à faire
+  else nouveau et à signaler
+    TA->>D: POST message (embed + liste budgets + boutons)
+    TA->>DB: INSERT alert_messages (pending)
+  end
+</pre>
+<figcaption>Le passage horaire <code>firefly:check</code> repasse sur les 7 derniers jours avec le même <code>process()</code> : c'est le filet de sécurité si un webhook est perdu.</figcaption>
+</figure>
+<div class="table-wrap"><table>
+  <thead><tr><th>Classification</th><th>Condition</th><th>Message</th></tr></thead>
+  <tbody>
+    <tr><td><code>review</code></td><td>retrait sans budget, ou libellé encore brut (<code>PAIEMENT PAR CARTE…</code>, <code>PRELEVEMENT…</code>)</td><td>alerte avec liste des budgets, « Créer une règle », « Ignorer », lien</td></tr>
+    <tr><td><code>large</code></td><td>retrait propre et montant ≥ <code>ALERT_THRESHOLD</code></td><td>alerte « grosse dépense » avec seulement le lien</td></tr>
+    <tr><td><code>clean</code></td><td>le reste</td><td>aucun message, mais marqué vu</td></tr>
+  </tbody>
+</table></div>
+<div class="callout"><strong>Premier démarrage.</strong> Si la table <code>seen_journals</code> est vide, le premier passage marque comme vues les transactions de plus de 24 h sans les signaler, pour ne pas poster une semaine d'alertes d'un coup.</div>
+</section>
+
+<section id="clic">
+<h2>Un clic dans la liste des budgets</h2>
+<figure>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor U as Toi
+  participant DS as DiscordService
+  participant TA as TransactionAlerts
+  participant DB as SQLite
+  participant FF as Firefly
+  U->>DS: choisit « Courses » (customId budget:1234)
+  DS->>DS: user.id == DISCORD_OWNER_ID ? sinon refus éphémère
+  DS->>DS: deferUpdate() (fenêtre de 3 s)
+  DS->>TA: assignBudget("1234", budgetId, user)
+  TA->>DB: UPDATE alert_messages SET status='handled' WHERE status='pending'
+  alt 0 ligne modifiée (double clic)
+    TA-->>DS: reply éphémère « déjà traitée »
+  else claim obtenu
+    TA->>FF: PUT /transactions/{groupId} (tous les splits du groupe)
+    alt échec Firefly
+      TA->>DB: release() : retour à pending
+    end
+    TA->>FF: relit la transaction
+    TA-->>DS: update : embed vert, « Budget : Courses · par @toi », composants désactivés
+  end
+  DS->>U: édite le message d'origine
+</pre>
+</figure>
+<p>Le <code>claim</code> est une seule requête SQL conditionnelle : deux clics simultanés ne peuvent pas modifier Firefly deux fois. Le PUT renvoie tous les journaux du groupe, car Firefly supprime les splits absents de la requête.</p>
+</section>
+
+<section id="regle">
+<h2>Créer une règle depuis Discord</h2>
+<p>Le bouton <code>rule:&lt;journalId&gt;</code> ouvre un modal pré-rempli à partir du libellé brut : nom propre suggéré, budget, mot-clé. Le libellé et le budget sont lus dans <code>alert_messages</code>, enregistrés au moment de l'alerte : aucun appel à Firefly avant d'ouvrir le modal. À la validation, <code>RuleCreator</code> :</p>
+<ol class="steps">
+  <li>crée dans le groupe <strong>Libellés</strong> une règle stricte : <code>description_starts</code> préfixe bancaire + <code>description_contains</code> mot-clé, actions <code>set_destination_account</code> et <code>set_description</code> avec le nom propre, <code>stop_processing</code> à vrai ;</li>
+  <li>crée dans le groupe <strong>Budgets</strong> une règle <code>description_is</code> nom propre → <code>set_budget</code> (Firefly attend le <em>nom</em> du budget) ;</li>
+  <li>les applique tout de suite (<code>POST /rules/{id}/trigger</code>, autour de la date de la transaction) ;</li>
+  <li>édite l'alerte d'origine en vert. La prochaine transaction du même commerçant arrivera déjà propre et ne déclenchera pas d'alerte.</li>
+</ol>
+<p>Une règle dont le titre existe déjà dans le groupe est réutilisée, pas recréée. Depuis le tri hebdomadaire, le bouton <code>trule:&lt;mot-clé&gt;</code> fait la même chose et applique les règles sur 120 jours.</p>
+<div class="callout"><strong>Fenêtre de 3 s.</strong> Ouvrir un modal interdit de différer la réponse : Discord exige une réponse en moins de 3 s. C'est pourquoi le modal se remplit depuis SQLite, et la liste des budgets du placeholder vient du cache seul (réchauffé en arrière-plan pour la validation).</div>
+</section>
+
+<section id="donnees">
+<h2>Données SQLite</h2>
+<p>La base ne contient que l'état du bot, jamais de données Firefly en double. Fichier : <code>data/firefly-bot.sqlite</code>, en mode WAL car les deux conteneurs y accèdent.</p>
+<figure>
+<pre class="mermaid">
+erDiagram
+  seen_journals {
+    string journal_id PK
+    string group_id
+    string outcome "alerted | clean | large"
+    timestamp created_at
+  }
+  alert_messages {
+    int id PK
+    string journal_id
+    string group_id
+    string channel_id
+    string message_id UK
+    text description "libellé à l'alerte"
+    string budget_name
+    string status "pending | handled | ignored"
+    string handled_by
+    string resolution
+  }
+  budget_alerts {
+    int id PK
+    string budget_id
+    string month "AAAA-MM"
+    int level "80 | 100"
+  }
+  bill_alerts {
+    int id PK
+    string bill_id
+    string kind "price_changed | missing"
+    string reference "journal ou date"
+  }
+  bot_states {
+    string key PK
+    text value
+  }
+  queue_jobs {
+    string id PK
+    string dedup_id
+  }
+  queue_schedules {
+    string id PK
+    string cron
+  }
+  seen_journals ||--o| alert_messages : "journal_id"
+</pre>
+<figcaption><code>budget_alerts</code> et <code>bill_alerts</code> ont une contrainte d'unicité : l'insertion échoue si l'alerte a déjà été envoyée. <code>bot_states</code> garde le secret du webhook, l'état partagé « Firefly joignable » et les rappels déjà envoyés. Seul le serveur applique les migrations (SQLite n'a pas de verrou de migration). Les tables <code>queue_*</code> appartiennent à @adonisjs/queue.</figcaption>
+</figure>
+</section>
+
+<section id="idempotence">
+<h2>Idempotence : pourquoi rien n'arrive deux fois</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Situation</th><th>Mécanisme</th></tr></thead>
+  <tbody>
+    <tr><td>Webhook reçu deux fois</td><td><code>.dedup({ id: journalId })</code> sur le job, puis clé primaire de <code>seen_journals</code></td></tr>
+    <tr><td>Webhook et passage horaire sur la même transaction</td><td>insertion dans <code>seen_journals</code> avant tout envoi ; la seconde échoue</td></tr>
+    <tr><td>Envoi Discord en échec</td><td>la ligne <code>seen_journals</code> est retirée, le passage suivant réessaie</td></tr>
+    <tr><td>POST Firefly sans réponse (timeout, 500)</td><td>non rejoué : la règle, le webhook ou la dépense ne peuvent pas être créés deux fois</td></tr>
+    <tr><td>Panne vue par plusieurs process</td><td>transition atomique de <code>bot_states.firefly_status</code> : un seul message</td></tr>
+    <tr><td>Double clic sur un budget ou « Ignorer »</td><td><code>AlertMessage.claim()</code> : <code>UPDATE … WHERE status = 'pending'</code></td></tr>
+    <tr><td>Seuil de budget</td><td>unicité <code>(budget_id, month, level)</code> ; un saut direct à 100 % enregistre aussi 80</td></tr>
+    <tr><td>Abonnement</td><td>unicité <code>(bill_id, kind, reference)</code></td></tr>
+    <tr><td>Double validation du modal de règle</td><td>règle de même titre réutilisée</td></tr>
+    <tr><td><code>/depense</code> envoyé deux fois</td><td><code>error_if_duplicate_hash</code> côté Firefly, traduit en message clair</td></tr>
+    <tr><td>Redémarrage</td><td>rien en mémoire : <code>customId</code> + base + API suffisent</td></tr>
+  </tbody>
+</table></div>
+</section>
+
+<section id="planning">
+<h2>Planning et commandes</h2>
+<p>Le planning est déclaré dans <code>start/scheduler.ts</code> avec des identifiants fixes : le réenregistrer à chaque démarrage ne crée pas de doublon. Chaque entrée lance <code>ScheduledTaskJob</code>, qui appelle la tâche correspondante dans <code>app/services/tasks.ts</code>. Les commandes Ace et les commandes slash passent par les mêmes classes.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Quand (Europe/Paris)</th><th>Tâche</th><th>Commande Ace</th><th>Slash</th></tr></thead>
+  <tbody>
+    <tr><td>toutes les heures à :07</td><td>passage F1 à F3</td><td><code>firefly:check</code></td><td><code>/check</code></td></tr>
+    <tr><td>dimanche 10:12</td><td>tri hebdomadaire F4</td><td><code>firefly:triage</code></td><td><code>/trier</code></td></tr>
+    <tr><td>le 1er à 08:40</td><td>rapport du mois précédent F5</td><td><code>firefly:report [AAAA-MM]</code></td><td><code>/rapport [mois]</code></td></tr>
+    <tr><td>chaque jour 09:00</td><td>rappel de consentement F7</td><td><code>firefly:consent-reminder</code></td><td>—</td></tr>
+    <tr><td>après l'import de 21:30</td><td>résultat d'import puis passage F1 à F3</td><td><code>firefly:import-result</code></td><td>—</td></tr>
+    <tr><td>à la demande</td><td>soldes, budgets, dépense en espèces</td><td>—</td><td><code>/solde</code> <code>/budgets</code> <code>/depense</code></td></tr>
+  </tbody>
+</table></div>
+<p>Le rapport mensuel reprend exactement le calcul de <code>firefly-notify.py report</code> : endpoints <code>/insight</code>, épargne nette hors transferts entre comptes d'épargne, pourcentages arrondis comme Python (arrondi au pair). Le calcul pur est dans <code>computeReport()</code>, testé séparément.</p>
+</section>
+
+<section id="erreurs">
+<h2>Erreurs et pannes</h2>
+<ul>
+  <li><strong>FireflyClient</strong> réessaie les erreurs réseau, 429 et 5xx avec un backoff exponentiel (1 s, 2 s, 4 s). Une erreur 4xx n'est pas réessayée : <code>FireflyApiError</code>.</li>
+  <li>Un <strong>POST</strong> (création de règle, de webhook, de dépense) n'est rejoué que si Firefly ne l'a sûrement pas reçu : connexion refusée, hôte introuvable, 429 ou 503. Après un timeout ou un 500, il n'est pas rejoué, pour ne rien créer en double. Seul l'application d'une règle (<code>/rules/{id}/trigger</code>) est rejouée librement.</li>
+  <li>Après la dernière tentative, il lève <code>FireflyUnavailableError</code> et émet <code>unavailable</code>. L'état « Firefly joignable » est partagé en base (<code>bot_states.firefly_status</code>) : la transition <code>up → down</code> est une seule requête conditionnelle, donc un seul process poste « Firefly injoignable » dans <code>#firefly-logs</code>, même si le serveur, le worker et l'import le constatent en même temps. Pareil pour le retour (<code>down → up</code>). La sonde <code>/health</code> ne compte pas.</li>
+  <li><strong>ErrorReporter</strong> journalise les autres erreurs et les poste dans <code>#firefly-logs</code>. Il remonte la chaîne des <code>cause</code> : une panne Firefly enveloppée par la queue (<code>E_JOB_MAX_ATTEMPTS_REACHED</code>) n'est pas signalée une seconde fois.</li>
+  <li>Les logs passent par un sérialiseur d'erreurs dédié (<code>app/lib/log_serializers.ts</code>) : type, message, code, statut. Ni corps de requête Discord (montants, libellés), ni URL contenant un token d'interaction, ni extrait de réponse Firefly.</li>
+  <li>Côté Discord, une interaction en échec reçoit une réponse éphémère « l'action a échoué », et le détail part dans les logs.</li>
+  <li>Un job d'analyse en échec est retenté 5 fois (30 s, puis le double à chaque fois). Ensuite, le passage horaire rattrape la transaction. Une tâche planifiée (rapport, tri) est retentée pendant environ 2 h (1 min, 2, 4… jusqu'à 30 min) : une coupure de Firefly le 1er à 08:40 ne fait pas perdre le rapport.</li>
+  <li>Le webhook est revérifié à chaque passage horaire : s'il manquait (Firefly coupé au démarrage) ou si son secret a changé, il est recréé ou relu.</li>
+  <li>Discord injoignable au démarrage : nouvelles tentatives en arrière-plan. Un token invalide arrête le serveur, c'est une erreur de configuration.</li>
+</ul>
+</section>
+
+<section id="fichiers">
+<h2>Carte des fichiers</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Chemin</th><th>Rôle</th></tr></thead>
+  <tbody>
+    <tr><td><code>start/env.ts</code></td><td>schéma des variables d'environnement, validé au démarrage</td></tr>
+    <tr><td><code>config/bot.ts</code></td><td>configuration métier typée, liens publics vers Firefly</td></tr>
+    <tr><td><code>start/routes.ts</code>, <code>start/kernel.ts</code></td><td>routes <code>/health</code> et <code>/webhooks/firefly</code>, middleware de signature</td></tr>
+    <tr><td><code>start/scheduler.ts</code></td><td>planning (enregistré par le serveur, exécuté par le worker)</td></tr>
+    <tr><td><code>providers/</code></td><td>création des services ; connexion Discord ; création du webhook Firefly</td></tr>
+    <tr><td><code>app/services/firefly_client.ts</code></td><td>client HTTP typé de l'API Firefly</td></tr>
+    <tr><td><code>app/services/firefly_catalog.ts</code></td><td>budgets, comptes, groupes de règles en cache 10 min</td></tr>
+    <tr><td><code>app/services/firefly_availability.ts</code></td><td>état « Firefly joignable » partagé entre process</td></tr>
+    <tr><td><code>app/services/tasks.ts</code></td><td>point d'entrée unique des tâches (planning, Ace, slash)</td></tr>
+    <tr><td><code>app/discord/</code></td><td>gateway, rendu, envoi REST, routage des interactions (<code>registry.ts</code>)</td></tr>
+    <tr><td><code>app/discord/interactions/</code></td><td>commandes slash et gestionnaires de boutons, par fonctionnalité</td></tr>
+    <tr><td><code>app/features/</code></td><td>logique métier F1 à F7</td></tr>
+    <tr><td><code>app/embeds/</code></td><td>construction des messages</td></tr>
+    <tr><td><code>app/lib/</code></td><td>format <code>1 234,56 €</code>, périodes, libellés bruts, signature HMAC, sérialisation des erreurs dans les logs</td></tr>
+    <tr><td><code>app/models/</code>, <code>database/migrations/</code></td><td>état SQLite</td></tr>
+    <tr><td><code>app/jobs/</code></td><td>analyse différée, tâche planifiée</td></tr>
+    <tr><td><code>commands/</code></td><td>commandes Ace <code>firefly:*</code></td></tr>
+    <tr><td><code>app/types/firefly.ts</code></td><td>types restreints de l'API ; <code>firefly_api.d.ts</code> est généré depuis la spec OpenAPI</td></tr>
+    <tr><td><code>tests/</code></td><td>Japa : unitaires (calculs, classification, règles, tri) et fonctionnels (webhook)</td></tr>
+    <tr><td><code>deploy/firefly-import.sh</code></td><td>nouveau script d'import du cron, qui notifie le bot</td></tr>
+    <tr><td><code>docs/legacy/</code></td><td>scripts ntfy d'origine, gardés comme référence</td></tr>
+  </tbody>
+</table></div>
+</section>
+
+<section id="etendre">
+<h2>Ajouter une fonctionnalité</h2>
+<ol class="steps">
+  <li>Créer la classe dans <code>app/features/</code>, marquée <code>@inject()</code>, qui reçoit <code>FireflyClient</code>, <code>FireflyCatalog</code> ou <code>Notifier</code> dans son constructeur.</li>
+  <li>Mettre les calculs dans des fonctions pures exportées, et le rendu dans <code>app/embeds/</code>.</li>
+  <li>Pour Discord : créer <code>app/discord/interactions/&lt;nom&gt;.ts</code> qui exporte <code>commands</code> et/ou <code>handlers</code>, puis ajouter une ligne dans <code>app/discord/registry.ts</code>. Choisir le <code>defer</code> : <code>none</code> pour ouvrir un modal, <code>update</code> pour éditer le message, <code>reply</code> pour une réponse éphémère.</li>
+  <li>Pour un traitement planifié : ajouter une entrée dans <code>TASKS</code> (<code>app/services/tasks.ts</code>) et une ligne dans <code>start/scheduler.ts</code>.</li>
+  <li>Si l'opération ne doit jamais se répéter, prévoir une contrainte d'unicité en base.</li>
+  <li>Tester avec Japa en remplaçant les services par des faux : <code>app.container.swap(FireflyClient, () =&gt; fake)</code>.</li>
+</ol>
+</section>
+
+<section id="limites">
+<h2>Limites connues</h2>
+<ul>
+  <li>70 tests Japa (calculs, classification, règles, tri, webhook, retries). Testé uniquement avec des faux clients : ni le rendu dans Discord, ni les appels réels à Firefly n'ont tourné avant la mise en production.</li>
+  <li>La spec OpenAPI utilisée est la v6.7.8, la plus proche publiée de Firefly 6.7.12. Les schémas et endpoints utilisés sont identiques, et le comportement côté PHP (signature, webhooks, règles) a été vérifié dans le code de la 6.7.12.</li>
+  <li>Le cache des budgets dure 10 min et vit dans chaque process : un budget créé dans Firefly apparaît dans la liste au plus tard 10 min après. Un budget choisi mais absent du cache force une relecture.</li>
+  <li>Si l'envoi d'une alerte réussit mais que son enregistrement en base échoue juste après, ses boutons répondront « déjà traitée ». Cas très rare (SQLite local), non corrigé.</li>
+  <li>Une commande lancée par <code>docker exec</code> peut se terminer avant d'avoir écrit l'état « Firefly joignable » ; le prochain appel réussi d'un autre process le remet à jour.</li>
+  <li>Côté Firefly, <code>ALLOW_WEBHOOKS=true</code> doit être défini pour que les webhooks partent.</li>
+</ul>
+</section>
+</main>
+</div>

@@ -1,0 +1,179 @@
+# firefly-bot
+
+Bot Discord interactif pour [Firefly III](https://www.firefly-iii.org/). Il remplace les notifications ntfy de `firefly-notify.py` : chaque alerte arrive avec des boutons qui agissent directement dans Firefly via son API (budget, règle, ignorer).
+
+- **F1** Alerte nouvelle transaction : liste des budgets, création de règle, bouton Ignorer
+- **F2** Alertes de budget à 80 % et à 100 %, une seule fois par seuil et par mois
+- **F3** Abonnements : prix changé, paiement manquant
+- **F4** Tri hebdomadaire (dimanche 10:12) avec création de règles en un clic
+- **F5** Rapport mensuel (le 1er à 08:40) dans `#rapports`
+- **F6** Commandes `/solde`, `/budgets`, `/rapport [mois]`, `/trier`, `/check`, `/depense`
+- **F7** Résultat de l'import du soir, pannes de l'API, rappel du consentement bancaire
+
+Stack : AdonisJS v7 (TypeScript, Node 26), discord.js v14, Lucid + SQLite, `@adonisjs/queue` (driver base de données), `@adonisjs/cache`.
+
+## Architecture
+
+```
+            Discord (gateway + REST)
+                 ▲          ▲
+                 │          │ REST (alertes, rapports)
+   ┌─────────────┴──┐   ┌───┴──────────────────┐
+   │ firefly-bot    │   │ firefly-bot-worker   │
+   │ • gateway      │   │ • node ace queue:work│
+   │ • /webhooks    │   │ • jobs différés      │
+   │ • /health      │   │ • planning (cron)    │
+   └───────┬────────┘   └────────┬─────────────┘
+           │  SQLite (WAL) ./data │
+           └──────────┬───────────┘
+                      │ API /api/v1 (réseau firefly_firefly_iii)
+              firefly_iii_core:8080
+```
+
+- **Détection des transactions.** Le webhook Firefly `STORE_TRANSACTION` met en file un job différé de 30 s, dédupliqué par ID de journal. Ce délai laisse les règles Firefly s'appliquer avant que le bot ne relise la transaction.
+- **Filet de sécurité.** Un passage horaire (`firefly:check`) relit les 7 derniers jours. La table `seen_journals` empêche toute double alerte.
+- **Planning.** Il est enregistré par le serveur (`start/scheduler.ts`) et exécuté par le worker.
+- **Aucun état en mémoire.** Les boutons encodent leur cible (`budget:<journalId>`, `rule:<journalId>`…) et continuent de fonctionner après un redémarrage.
+- **Organisation du code.** `app/features` contient la logique métier, sans discord.js. `app/discord` contient l'adaptateur (rendu, gateway, routage des interactions).
+
+## 1. Créer l'application Discord
+
+1. Sur <https://discord.com/developers/applications>, cliquer sur **New Application** (nom : `Firefly`).
+2. Onglet **Bot** :
+   - cliquer sur **Reset Token** et copier le token dans `DISCORD_TOKEN` ;
+   - laisser **désactivés** tous les *Privileged Gateway Intents* : le bot n'en utilise aucun.
+3. Onglet **OAuth2 → URL Generator** :
+   - scopes : `bot` et `applications.commands` ;
+   - permissions du bot : **Send Messages**, **Embed Links**, **Use Slash Commands** (et **View Channels**).
+   - Ouvrir l'URL générée et inviter le bot sur ton serveur privé.
+4. Dans Discord, **Paramètres → Avancés → Mode développeur**. Ensuite, un clic droit sur un élément permet de copier son identifiant :
+   - le serveur, pour `DISCORD_GUILD_ID` ;
+   - ton profil, pour `DISCORD_OWNER_ID` ;
+   - les salons `#finances`, `#rapports` et `#firefly-logs`, pour `CHANNEL_*`.
+
+Les commandes slash sont enregistrées sur le serveur à chaque démarrage, et la mise à jour est immédiate.
+
+## 2. Variables d'environnement
+
+Toutes les variables sont validées au démarrage (`start/env.ts`). Si une variable manque ou est invalide, le bot s'arrête avec un message qui la nomme. Le modèle complet est dans `.env.example`.
+
+| Variable | Exemple | Rôle |
+| --- | --- | --- |
+| `APP_KEY` | `node ace generate:key --show` | Clé interne AdonisJS |
+| `DISCORD_TOKEN` | secret | Token du bot |
+| `DISCORD_GUILD_ID` | `1234…` | Serveur des commandes slash |
+| `DISCORD_OWNER_ID` | `5678…` | Seul utilisateur autorisé à agir |
+| `CHANNEL_FINANCES` / `CHANNEL_REPORTS` / `CHANNEL_LOGS` | `1234…` | Salons cibles |
+| `FIREFLY_URL` | `http://firefly_iii_core:8080` | API Firefly, en interne |
+| `FIREFLY_PUBLIC_URL` | `https://firefly.axelhecht.fr` | Liens dans les embeds |
+| `FIREFLY_TOKEN` | secret | Personal Access Token Firefly |
+| `FIREFLY_WEBHOOK_URL` | `http://firefly-bot:3333/webhooks/firefly` | Optionnel : URL du bot vue depuis Firefly |
+| `FIREFLY_WEBHOOK_SECRET` | secret | Optionnel : voir [Webhook](#4-webhook-firefly) |
+| `ALERT_THRESHOLD` | `100` | Seuil des grosses dépenses (€) |
+| `SAVINGS_ACCOUNTS` | `Livret A,Carré mauve (PEL),PEA,PER,CTO` | Comptes d'épargne du rapport |
+| `CHECKING_ACCOUNT` | `Compte Courant Crédit Agricole` | Optionnel : compte de `/depense` |
+| `CONSENT_EXPIRES` | `2027-02-25` | Expiration du consentement bancaire |
+| `TZ` | `Europe/Paris` | Fuseau du planning |
+| `DB_PATH` | `data/firefly-bot.sqlite` | Base SQLite (volume) |
+
+Le Personal Access Token se crée dans Firefly : **Options → Profil → OAuth → Personal Access Tokens**.
+
+## 3. Déploiement
+
+Sur le VPS, dans `~/firefly-bot` :
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/hecht-a/firefly-bot/main/compose.yaml
+```
+
+```bash
+cp .env.example .env   # puis remplir les valeurs
+```
+
+Le dossier `data` doit appartenir à l'utilisateur du conteneur (uid 1000). S'il est absent, Docker le crée en root et SQLite ne peut pas ouvrir la base.
+
+```bash
+mkdir -p data && sudo chown 1000:1000 data
+```
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+- Le compose démarre deux conteneurs sur le réseau externe `firefly_firefly_iii`, sans aucun port publié.
+- Le serveur applique les migrations SQLite au démarrage. Le worker ne migre pas (`RUN_MIGRATIONS=false`) : s'il démarre avant la fin des migrations, il redémarre et réessaie.
+- Pour vérifier :
+
+```bash
+docker compose ps && docker compose logs -f firefly-bot
+```
+
+`/health` (port 3333, réseau interne uniquement) vérifie la base, la connexion Discord et l'API Firefly.
+
+**Image.** GitHub Actions publie `ghcr.io/hecht-a/firefly-bot` : `latest` et `sha-<commit>` sur `main`, `X.Y.Z` sur un tag `vX.Y.Z`. Pour figer une version, mettre `FIREFLY_BOT_TAG=1.0.0` dans l'environnement du compose.
+
+## 4. Webhook Firefly
+
+Firefly n'envoie de webhooks que si `ALLOW_WEBHOOKS=true` est défini dans l'environnement de `firefly_iii_core`. Vérifier ce point avant le déploiement.
+
+Au démarrage puis à chaque passage horaire, le bot crée lui-même un webhook (titre `firefly-bot`) s'il n'en existe aucun pour son URL. Le webhook est configuré ainsi : trigger `STORE_TRANSACTION`, réponse `TRANSACTIONS`, livraison `JSON`.
+
+Firefly génère le secret HMAC : le bot le lit via l'API et le garde en base. Chaque appel est vérifié via l'en-tête `Signature` (`t=…,v1=…`, HMAC-SHA3-256). Un appel sans signature valide reçoit une **401**.
+
+Pour créer le webhook à la main :
+1. Dans Firefly, ouvrir **Automatisation → Webhooks**.
+2. Saisir l'URL `http://firefly-bot:3333/webhooks/firefly`, le trigger « Après création d'une transaction », la réponse « Transactions » et le format JSON.
+3. Recopier le secret affiché dans `FIREFLY_WEBHOOK_SECRET`.
+
+> Firefly résout l'hôte du webhook depuis son conteneur : `firefly-bot` doit être joignable sur le réseau `firefly_firefly_iii`. C'est le cas avec le compose fourni.
+
+## 5. Bascule depuis ntfy (fin de l'étape 4)
+
+1. Remplacer le script d'import par la version qui notifie le bot :
+
+```bash
+sudo install -m 755 deploy/firefly-import.sh /usr/local/bin/firefly-import.sh
+```
+
+   Le cron de 21:30 reste inchangé. Après l'import, le script appelle `docker exec -i firefly-bot node ace firefly:import-result …` :
+   - le bot poste le résultat dans `#firefly-logs` ;
+   - il lance ensuite un passage F1 à F3.
+2. Retirer les crons de `firefly-notify.py` (`alerts`, `report`, `triage`) : le planning du worker les remplace.
+3. Les scripts d'origine sont conservés pour référence dans `docs/legacy/`.
+
+## Commandes Ace
+
+Elles sont utilisables à la main, par exemple `docker exec firefly-bot node ace firefly:report 2026-10`.
+
+| Commande | Effet |
+| --- | --- |
+| `firefly:check` | Passage F1 à F3 |
+| `firefly:triage` | Tri hebdomadaire dans `#finances` |
+| `firefly:report [AAAA-MM]` | Rapport mensuel dans `#rapports` (défaut : mois précédent) |
+| `firefly:consent-reminder` | Rappel d'expiration du consentement si dû |
+| `firefly:import-result` | Résultat de l'import (appelé par `firefly-import.sh`) |
+| `queue:scheduler:list` | Planning enregistré |
+
+## Développement
+
+Tout passe par un conteneur Node 26 + pnpm, sans rien installer sur la machine :
+
+```bash
+docker build -t firefly-bot-dev -f docker/dev.Dockerfile docker
+```
+
+```bash
+docker/dev.sh pnpm install
+```
+
+```bash
+docker/dev.sh pnpm typecheck && docker/dev.sh pnpm lint && docker/dev.sh node ace test
+```
+
+Pour régénérer les types complets de l'API Firefly depuis la spec OpenAPI (`openapi/firefly-v1.yaml`, v6.7.8 : la plus proche publiée de Firefly 6.7.12, sans écart sur les endpoints utilisés) :
+
+```bash
+docker/dev.sh pnpm firefly:types
+```
+
+Copier `.env.example` en `.env` (non versionné) avec des valeurs factices pour le développement ; les tests utilisent `.env.test`.
