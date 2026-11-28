@@ -1,0 +1,72 @@
+import type { ApplicationService } from '@adonisjs/core/types'
+import env from '#start/env'
+import botConfig from '#config/bot'
+import { FireflyClient } from '#services/firefly_client'
+import { Notifier } from '#discord/notifier'
+import { ErrorReporter } from '#services/error_reporter'
+import { Colors } from '#types/messages'
+import { transition } from '#services/firefly_availability'
+
+/**
+ * Services disponibles dans tous les environnements (serveur, Ace, tests) :
+ * client Firefly, publication Discord (REST) et signalement d'erreurs.
+ */
+export default class FireflyProvider {
+  constructor(protected app: ApplicationService) {}
+
+  register() {
+    this.app.container.singleton(Notifier, async (resolver) => {
+      const logger = await resolver.make('logger')
+      return new Notifier({ token: env.get('DISCORD_TOKEN'), channels: botConfig.channels, logger })
+    })
+
+    this.app.container.singleton(ErrorReporter, async (resolver) => {
+      return new ErrorReporter(await resolver.make('logger'), await resolver.make(Notifier))
+    })
+
+    this.app.container.singleton(FireflyClient, async (resolver) => {
+      const logger = await resolver.make('logger')
+      const notifier = await resolver.make(Notifier)
+      const client = new FireflyClient({
+        baseUrl: botConfig.firefly.url,
+        token: env.get('FIREFLY_TOKEN'),
+        logger,
+      })
+
+      // Une seule alerte par panne (tous process confondus), puis un message au retour.
+      const onTransition = (to: 'up' | 'down', post: () => Promise<void>) => {
+        transition(to)
+          .then((changed) => (changed ? post() : undefined))
+          .catch((err) => logger.error({ err }, 'suivi de disponibilité Firefly en échec'))
+      }
+      client.on('unavailable', (error) => {
+        onTransition('down', () =>
+          notifier.log({
+            embeds: [
+              {
+                title: '🔌 Firefly injoignable',
+                description: `${error.message}\nLe bot réessaie automatiquement ; prochain message au retour de Firefly.`,
+                color: Colors.error,
+                timestamp: new Date().toISOString(),
+              },
+            ],
+          })
+        )
+      })
+      client.on('recovered', () => {
+        onTransition('up', () =>
+          notifier.log({
+            embeds: [
+              {
+                title: '✅ Firefly de nouveau joignable',
+                color: Colors.success,
+                timestamp: new Date().toISOString(),
+              },
+            ],
+          })
+        )
+      })
+      return client
+    })
+  }
+}
