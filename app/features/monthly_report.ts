@@ -1,0 +1,220 @@
+import { inject } from '@adonisjs/core'
+import { FireflyApiError, FireflyClient } from '#services/firefly_client'
+import { FireflyCatalog } from '#services/firefly_catalog'
+import botConfig from '#config/bot'
+import { monthPeriod, previousMonth, type Period } from '#lib/period'
+import { monthlyReportMessage } from '#embeds/monthly_report'
+import type { InsightEntry, Transaction } from '#types/firefly'
+import type { OutgoingMessage } from '#types/messages'
+
+/**
+ * Calcul repris à l'identique de `firefly-notify.py report` (docs/legacy).
+ */
+
+export interface InsightRow {
+  name: string
+  amount: number
+}
+
+export interface ReportInput {
+  month: string
+  income: InsightRow[]
+  expenses: InsightRow[]
+  previousExpenses: InsightRow[]
+  budgets: InsightRow[]
+  noBudget: InsightRow[]
+  previousBudgets: InsightRow[]
+  expenseAccounts: InsightRow[]
+  savings: number
+}
+
+export interface BudgetLine {
+  name: string
+  amount: number
+  delta: string
+}
+
+export interface Report {
+  month: string
+  income: number
+  expenses: number
+  expensesDelta: string
+  savings: number
+  /** Taux d'épargne arrondi (« 23 % »), ou null si aucun revenu. */
+  savingsRate: number | null
+  balance: number
+  budgets: BudgetLine[]
+  topExpenses: InsightRow[]
+}
+
+export const NO_BUDGET_LABEL = '(sans budget)'
+const TOP_COUNT = 5
+
+/**
+ * `round()` de Python 3 : arrondi au pair le plus proche sur les demi-entiers.
+ */
+export function pyRound(value: number): number {
+  const floor = Math.floor(value)
+  const diff = value - floor
+  if (diff === 0.5) return floor % 2 === 0 ? floor : floor + 1
+  return Math.round(value)
+}
+
+/**
+ * Lignes `/insight/*` → montants positifs, comme `insight()` du script.
+ */
+export function toInsightRows(entries: InsightEntry[]): InsightRow[] {
+  return entries.map((entry) => ({
+    name: entry.name || '(sans nom)',
+    amount: Math.abs(Number(entry.difference_float) || 0),
+  }))
+}
+
+export function sumRows(rows: InsightRow[]): number {
+  return rows.reduce((sum, row) => sum + row.amount, 0)
+}
+
+/**
+ * Évolution affichée : vide sans valeur précédente, « (=) » si 0 %.
+ */
+export function delta(current: number, previous: number | undefined): string {
+  if (!previous) return ''
+  const change = pyRound(((current - previous) / previous) * 100)
+  if (change === 0) return ' (=)'
+  return ` (${change > 0 ? '+' : ''}${change} %)`
+}
+
+/**
+ * Épargne nette : transferts entrants moins sortants des comptes d'épargne,
+ * hors transferts entre deux comptes d'épargne (neutres).
+ */
+export function computeSavings(
+  savingsNames: string[],
+  accounts: { id: string; name: string }[],
+  transfersByAccount: Map<string, Transaction[]>
+): number {
+  const byName = new Map(accounts.map((a) => [a.name, a.id]))
+  let net = 0
+  for (const name of savingsNames) {
+    const accountId = byName.get(name)
+    if (!accountId) continue
+    for (const t of transfersByAccount.get(accountId) ?? []) {
+      const amount = Math.abs(Number.parseFloat(t.amount))
+      if (
+        savingsNames.includes(t.destination_name ?? '') &&
+        savingsNames.includes(t.source_name ?? '')
+      ) {
+        continue
+      }
+      net += String(t.destination_id) === String(accountId) ? amount : -amount
+    }
+  }
+  return net
+}
+
+/**
+ * Rapport à partir des données brutes (fonction pure, testable).
+ */
+export function computeReport(input: ReportInput): Report {
+  const income = sumRows(input.income)
+  const expenses = sumRows(input.expenses)
+  const previousExpenses = sumRows(input.previousExpenses)
+
+  // dict Python : une entrée par nom, la dernière l'emporte.
+  const budgets = new Map(input.budgets.map((r) => [r.name, r.amount]))
+  const noBudget = sumRows(input.noBudget)
+  if (noBudget) budgets.set(NO_BUDGET_LABEL, noBudget)
+  const previousBudgets = new Map(input.previousBudgets.map((r) => [r.name, r.amount]))
+
+  return {
+    month: input.month,
+    income,
+    expenses,
+    expensesDelta: delta(expenses, previousExpenses),
+    savings: input.savings,
+    savingsRate: income ? pyRound((input.savings / income) * 100) : null,
+    balance: income - expenses,
+    budgets: [...budgets.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, amount]) => ({ name, amount, delta: delta(amount, previousBudgets.get(name)) })),
+    topExpenses: [...input.expenseAccounts].sort((a, b) => b.amount - a.amount).slice(0, TOP_COUNT),
+  }
+}
+
+/**
+ * F5 — rapport mensuel (salon #rapports).
+ */
+@inject()
+export default class MonthlyReport {
+  constructor(
+    private readonly firefly: FireflyClient,
+    private readonly catalog: FireflyCatalog
+  ) {}
+
+  /** `month` au format AAAA-MM. */
+  async build(month: string): Promise<OutgoingMessage> {
+    return { channel: 'reports', ...monthlyReportMessage(await this.compute(month)) }
+  }
+
+  async compute(month: string): Promise<Report> {
+    const period = monthPeriod(month)
+    const previous = monthPeriod(previousMonth(month))
+
+    const [
+      income,
+      expenses,
+      previousExpenses,
+      budgets,
+      noBudget,
+      previousBudgets,
+      expenseAccounts,
+      savings,
+    ] = await Promise.all([
+      this.insight('income/total', period),
+      this.insight('expense/total', period),
+      this.insight('expense/total', previous),
+      this.insight('expense/budget', period),
+      this.insight('expense/no-budget', period),
+      this.insight('expense/budget', previous),
+      this.insight('expense/expense', period),
+      this.savings(period),
+    ])
+
+    return computeReport({
+      month,
+      income,
+      expenses,
+      previousExpenses,
+      budgets,
+      noBudget,
+      previousBudgets,
+      expenseAccounts,
+      savings,
+    })
+  }
+
+  /**
+   * Erreur HTTP de Firefly → liste vide, comme le script d'origine.
+   */
+  private async insight(kind: string, period: Period): Promise<InsightRow[]> {
+    try {
+      return toInsightRows(await this.firefly.insight(kind, period))
+    } catch (error) {
+      if (error instanceof FireflyApiError) return []
+      throw error
+    }
+  }
+
+  private async savings(period: Period): Promise<number> {
+    const accounts = await this.catalog.assetAccounts()
+    const names = botConfig.savingsAccounts
+    const transfers = new Map<string, Transaction[]>()
+    for (const account of accounts.filter((a) => names.includes(a.name))) {
+      transfers.set(
+        account.id,
+        await this.firefly.listAccountTransactions(account.id, { type: 'transfer', ...period })
+      )
+    }
+    return computeSavings(names, accounts, transfers)
+  }
+}
