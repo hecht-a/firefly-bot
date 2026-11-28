@@ -1,0 +1,12 @@
+node_modules
+build
+data
+tmp
+.git
+.github
+.env
+.env.*
+!.env.example
+docs
+*.log
+.pnpm-store

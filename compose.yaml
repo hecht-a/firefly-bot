@@ -1,0 +1,43 @@
+# Déploiement sur le VPS, à côté de la stack Firefly.
+# Aucun port publié : le bot n'est joignable que depuis le réseau Firefly.
+#
+# Deux process, une image, une base SQLite partagée (mode WAL) :
+#  - firefly-bot        : gateway Discord, webhook Firefly, /health, planning
+#  - firefly-bot-worker : exécute les jobs (analyse différée, passages planifiés)
+
+x-bot: &bot
+  image: ghcr.io/hecht-a/firefly-bot:${FIREFLY_BOT_TAG:-latest}
+  restart: unless-stopped
+  env_file: .env
+  volumes:
+    - ./data:/app/data
+  networks:
+    - firefly_firefly_iii
+
+services:
+  firefly-bot:
+    <<: *bot
+    container_name: firefly-bot
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3333/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  firefly-bot-worker:
+    <<: *bot
+    container_name: firefly-bot-worker
+    command: ["node", "ace", "queue:work"]
+    # Seul le serveur migre (SQLite n'a pas de verrou de migration). Si le
+    # worker démarre avant la fin des migrations, il redémarre et réessaie.
+    environment:
+      RUN_MIGRATIONS: "false"
+    depends_on:
+      - firefly-bot
+    healthcheck:
+      disable: true
+
+networks:
+  firefly_firefly_iii:
+    external: true
