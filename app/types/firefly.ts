@@ -66,6 +66,8 @@ export interface TransactionGroup {
 /** Transaction aplatie : un journal avec l'ID de son groupe. */
 export interface Transaction extends TransactionSplit {
   group_id: string
+  /** Date de création du groupe dans Firefly (pas la date de l'opération). */
+  group_created_at?: string | null
 }
 
 export interface Account {

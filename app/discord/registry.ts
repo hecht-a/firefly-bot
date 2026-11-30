@@ -13,6 +13,7 @@ const modules = [
   () => import('#discord/interactions/triage'),
   () => import('#discord/interactions/reports'),
   () => import('#discord/interactions/expense'),
+  () => import('#discord/interactions/manual_import'),
 ]
 
 export async function loadInteractions(): Promise<{

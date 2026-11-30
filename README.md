@@ -7,7 +7,7 @@ Bot Discord interactif pour [Firefly III](https://www.firefly-iii.org/). Il remp
 - **F3** Abonnements : prix changé, paiement manquant
 - **F4** Tri hebdomadaire (dimanche 10:12) avec création de règles en un clic
 - **F5** Rapport mensuel (le 1er à 08:40) dans `#rapports`
-- **F6** Commandes `/solde`, `/budgets`, `/rapport [mois]`, `/trier`, `/check`, `/depense`
+- **F6** Commandes `/solde`, `/budgets`, `/rapport [mois]`, `/trier`, `/check`, `/depense`, `/import`
 - **F7** Résultat de l'import du soir, pannes de l'API, rappel du consentement bancaire
 
 Stack : AdonisJS v7 (TypeScript, Node 26), discord.js v14, Lucid + SQLite, `@adonisjs/queue` (driver base de données), `@adonisjs/cache`.
@@ -73,6 +73,9 @@ Toutes les variables sont validées au démarrage (`start/env.ts`). Si une varia
 | `SAVINGS_ACCOUNTS` | `Livret A,Carré mauve (PEL),PEA,PER,CTO` | Comptes d'épargne du rapport |
 | `CHECKING_ACCOUNT` | `Compte Courant Crédit Agricole` | Optionnel : compte de `/depense` |
 | `CONSENT_EXPIRES` | `2027-02-25` | Expiration du consentement bancaire |
+| `IMPORTER_SECRET` | secret | Optionnel : active `/import` (même valeur que `AUTO_IMPORT_SECRET` du data importer) |
+| `IMPORTER_URL` | `http://firefly_iii_importer:8080` | Optionnel : data importer, en interne |
+| `IMPORTER_DIRECTORY` | `/import` | Optionnel : dossier de configuration de l'import |
 | `TZ` | `Europe/Paris` | Fuseau du planning |
 | `DB_PATH` | `data/firefly-bot.sqlite` | Base SQLite (volume) |
 
@@ -127,7 +130,31 @@ Pour créer le webhook à la main :
 
 > Firefly résout l'hôte du webhook depuis son conteneur : `firefly-bot` doit être joignable sur le réseau `firefly_firefly_iii`. C'est le cas avec le compose fourni.
 
-## 5. Bascule depuis ntfy (fin de l'étape 4)
+## 5. Import forcé (`/import`)
+
+`/import` lance l'import bancaire tout de suite, sans attendre 21:30. Le bot appelle `POST /autoimport` du data importer sur le réseau interne ; le worker exécute l'import, puis poste le résultat dans `#firefly-logs` et lance un passage F1 à F3.
+
+L'accès bancaire est limité (PSD2 : environ 4 consultations automatiques par jour et par compte, import du soir compris). La commande est donc bridée à **2 imports forcés par jour, espacés d'au moins 1 h**, un seul à la fois. Un import en échec compte aussi.
+
+Côté data importer, ajouter à son environnement, puis recréer son conteneur :
+
+```env
+CAN_POST_AUTOIMPORT=true
+AUTO_IMPORT_SECRET=<au moins 16 caractères, ex. openssl rand -hex 16>
+IMPORT_DIR_ALLOWLIST=/import
+```
+
+Côté bot, mettre la même valeur dans `IMPORTER_SECRET`. Sans cette variable, `/import` répond que la fonction est désactivée.
+
+Le conteneur `firefly_iii_importer` doit être joignable depuis le bot. Vérifier avec :
+
+```bash
+docker exec firefly-bot wget -qO- --spider http://firefly_iii_importer:8080 && echo OK
+```
+
+Si la commande échoue, connecter le data importer au réseau `firefly_firefly_iii`.
+
+## 6. Bascule depuis ntfy (fin de l'étape 4)
 
 1. Remplacer le script d'import par la version qui notifie le bot :
 

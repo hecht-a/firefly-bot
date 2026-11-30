@@ -6,6 +6,7 @@ import { Notifier } from '#discord/notifier'
 import { ErrorReporter } from '#services/error_reporter'
 import { Colors } from '#types/messages'
 import { transition } from '#services/firefly_availability'
+import { ImporterClient } from '#services/importer_client'
 
 /**
  * Services disponibles dans tous les environnements (serveur, Ace, tests) :
@@ -22,6 +23,17 @@ export default class FireflyProvider {
 
     this.app.container.singleton(ErrorReporter, async (resolver) => {
       return new ErrorReporter(await resolver.make('logger'), await resolver.make(Notifier))
+    })
+
+    // Import forcé (/import) : disponible seulement si IMPORTER_SECRET est défini.
+    this.app.container.singleton(ImporterClient, () => {
+      const secret = env.get('IMPORTER_SECRET')
+      if (!secret?.release()) throw new Error('IMPORTER_SECRET manquant : import forcé désactivé')
+      return new ImporterClient({
+        url: botConfig.importer.url,
+        directory: botConfig.importer.directory,
+        secret,
+      })
     })
 
     this.app.container.singleton(FireflyClient, async (resolver) => {

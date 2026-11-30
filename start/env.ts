@@ -87,4 +87,9 @@ export default await Env.create(new URL('../', import.meta.url), {
   SAVINGS_ACCOUNTS: Env.schema.string(),
   CONSENT_EXPIRES: isoDate,
   CHECKING_ACCOUNT: Env.schema.string.optional(),
+
+  // Data importer (import forcé via /import) : sans secret, la commande est désactivée
+  IMPORTER_URL: optionalHttpUrl,
+  IMPORTER_SECRET: Env.schema.secret.optional(),
+  IMPORTER_DIRECTORY: Env.schema.string.optional(),
 })

@@ -29,6 +29,17 @@ const botConfig = {
   /** Expiration du consentement bancaire (AAAA-MM-JJ). */
   consentExpires: env.get('CONSENT_EXPIRES'),
   /** Groupes de règles Firefly où le bot crée ses règles. */
+  /** Data importer, pour l'import forcé (`/import`). */
+  importer: {
+    url: env.get('IMPORTER_URL') ?? 'http://firefly_iii_importer:8080',
+    directory: env.get('IMPORTER_DIRECTORY') ?? '/import',
+    /** Imports forcés autorisés par jour (PSD2 : ~4 accès automatiques/jour, import du soir compris). */
+    maxPerDay: 2,
+    /** Écart minimal entre deux imports forcés, en minutes. */
+    minIntervalMinutes: 60,
+    /** Au-delà, un import resté « en cours » est considéré comme interrompu. */
+    staleAfterMinutes: 30,
+  },
   ruleGroups: {
     labels: 'Libellés',
     budgets: 'Budgets',

@@ -520,6 +520,7 @@ erDiagram
     <tr><td>chaque jour 09:00</td><td>rappel de consentement F7</td><td><code>firefly:consent-reminder</code></td><td>—</td></tr>
     <tr><td>après l'import de 21:30</td><td>résultat d'import puis passage F1 à F3</td><td><code>firefly:import-result</code></td><td>—</td></tr>
     <tr><td>à la demande</td><td>soldes, budgets, dépense en espèces</td><td>—</td><td><code>/solde</code> <code>/budgets</code> <code>/depense</code></td></tr>
+    <tr><td>à la demande (2/jour, 1 h d'écart)</td><td>import bancaire forcé via <code>POST /autoimport</code> du data importer, exécuté par le worker</td><td>—</td><td><code>/import</code></td></tr>
   </tbody>
 </table></div>
 <p>Le rapport mensuel reprend exactement le calcul de <code>firefly-notify.py report</code> : endpoints <code>/insight</code>, épargne nette hors transferts entre comptes d'épargne, pourcentages arrondis comme Python (arrondi au pair). Le calcul pur est dans <code>computeReport()</code>, testé séparément.</p>

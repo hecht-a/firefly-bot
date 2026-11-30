@@ -410,6 +410,7 @@ export function flattenGroups(groups: Resource<TransactionGroup>[]): Transaction
       ...split,
       transaction_journal_id: String(split.transaction_journal_id),
       group_id: group.id,
+      group_created_at: group.attributes.created_at ?? null,
     }))
   )
 }
