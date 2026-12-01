@@ -74,7 +74,8 @@ export default defineCategories({
       name: 'Logiciels & cloud',
       budget: 'Abonnements',
       merchants: ['Apple'],
-      bills: ['iCloud', 'iCloud+', 'Proton', 'Ionos', 'Snap+'],
+      // Welldo : application mobile de mesure de la VFC
+      bills: ['iCloud', 'iCloud+', 'Proton', 'Ionos', 'Snap+', 'Welldo'],
     },
 
     // Loisirs
@@ -84,7 +85,7 @@ export default defineCategories({
 
     // Santé
     { name: 'Pharmacie', budget: 'Santé', merchants: [] },
-    { name: 'Médecins', budget: 'Santé', merchants: ["Générale d'optique"] },
+    { name: 'Optique & soins', budget: 'Santé', merchants: ["Générale d'optique"] },
     { name: 'Mutuelle', budget: 'Santé', merchants: [], bills: [] },
 
     // Sport & nutrition
@@ -112,10 +113,13 @@ export default defineCategories({
       name: 'Banque & frais',
       budget: 'Non budgeté',
       merchants: ['Crédit Agricole'],
-      bills: ['Crédit Agricole'],
+      // Offre Premium et Predica : prélevés par le Crédit Agricole
+      bills: ['Crédit Agricole', 'Offre Premium', 'Predica'],
     },
     { name: 'Impôts & taxes', budget: 'Non budgeté', merchants: [] },
     { name: 'Cadeaux', budget: 'Non budgeté', merchants: [] },
+    { name: 'Achats divers', budget: 'Non budgeté', merchants: ['Amazon'] },
+    { name: 'Investissements', budget: 'Non budgeté', merchants: ['Trade Republic'] },
     {
       name: 'Remboursement de crédit',
       budget: 'Non budgeté',
