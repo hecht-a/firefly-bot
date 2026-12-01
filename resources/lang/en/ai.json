@@ -10,5 +10,33 @@
     "disabled": "This AI feature is disabled (/config ai-usage).",
     "budget": "Monthly AI budget reached: AI resumes on the 1st of next month (/config ai-budget to raise it)."
   },
-  "refusal": "The AI could not answer this request."
+  "refusal": "The AI could not answer this request.",
+  "suggestions": {
+    "button": "Suggest",
+    "title": "✨ Suggestion",
+    "merchant": "Merchant",
+    "budget": "Budget",
+    "category": "Category",
+    "confidence": "Confidence",
+    "reason": "Why",
+    "none": "None",
+    "levels": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high"
+    },
+    "apply": "Apply",
+    "createRule": "Create the rule",
+    "footer": "Suggested by AI: nothing changes until you click.",
+    "invalid": "The AI returned an unreadable answer. Try again in a moment.",
+    "expired": "Suggestion not found: click ✨ Suggest again.",
+    "nothingToApply": "The suggestion has neither a budget nor a category: nothing to apply.",
+    "applied": "✅ Suggestion applied: {resolution}.",
+    "resolution": "✨ {details}",
+    "categoryResolution": "Category: {category}"
+  },
+  "report": {
+    "title": "🤖 Advice",
+    "budgetReached": "🤖 AI advice not included: monthly budget reached (/config ai-budget)."
+  }
 }

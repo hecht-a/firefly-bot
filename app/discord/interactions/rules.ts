@@ -29,7 +29,13 @@ const FIELD = { name: 'name', budget: 'budget', category: 'category', keyword: '
  */
 export async function ruleModal(
   id: string,
-  defaults: { keyword: string; budget?: string | null },
+  defaults: {
+    keyword: string
+    budget?: string | null
+    /** Nom propre proposé (défaut : déduit du mot-clé). */
+    name?: string
+    category?: string | null
+  },
   tr: Translator
 ): Promise<Modal> {
   const catalog = await app.container.make(FireflyCatalog)
@@ -47,7 +53,7 @@ export async function ruleModal(
       {
         customId: FIELD.name,
         label: tr.t('rules.modal.name'),
-        value: clip(suggestMerchantName(defaults.keyword), 60),
+        value: clip(defaults.name || suggestMerchantName(defaults.keyword), 60),
         maxLength: 60,
       },
       {
@@ -61,6 +67,7 @@ export async function ruleModal(
       {
         customId: FIELD.category,
         label: tr.t('rules.modal.category'),
+        value: defaults.category ?? undefined,
         placeholder: tr.t('rules.modal.categoryPlaceholder'),
         required: false,
         maxLength: 100,
@@ -271,6 +278,19 @@ export const handlers: ComponentHandler[] = [
         )
       }
       const alerts = await app.container.make(TransactionAlerts)
+      const alert = await AlertMessage.findBy('journal_id', journalId)
+      if (alert && ctx.message && ctx.message.messageId !== alert.messageId) {
+        // Modal ouvert depuis une suggestion IA (réponse éphémère) : on édite
+        // l'alerte d'origine et on remplace la suggestion par le résumé.
+        await alerts.refreshAlert(alert, resolution, ctx.user.mention)
+        return {
+          type: 'update',
+          message: {
+            embeds: [{ description: summary(fields, rules, tr), color: Colors.success }],
+            components: [],
+          },
+        }
+      }
       return {
         type: 'update',
         message: await alerts.resolvedMessage(journalId, resolution, ctx.user.mention),

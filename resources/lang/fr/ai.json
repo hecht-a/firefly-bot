@@ -10,5 +10,33 @@
     "disabled": "Cette fonction IA est désactivée (/config ia-usage).",
     "budget": "Plafond mensuel des conseils IA atteint : l’IA reprendra le 1er du mois prochain (/config ia-plafond pour le relever)."
   },
-  "refusal": "L’IA n’a pas pu répondre à cette demande."
+  "refusal": "L’IA n’a pas pu répondre à cette demande.",
+  "suggestions": {
+    "button": "Suggérer",
+    "title": "✨ Suggestion",
+    "merchant": "Commerçant",
+    "budget": "Budget",
+    "category": "Catégorie",
+    "confidence": "Confiance",
+    "reason": "Pourquoi",
+    "none": "Aucun",
+    "levels": {
+      "low": "faible",
+      "medium": "moyenne",
+      "high": "élevée"
+    },
+    "apply": "Appliquer",
+    "createRule": "Créer la règle",
+    "footer": "Proposé par l’IA : rien n’est modifié tant que tu ne cliques pas.",
+    "invalid": "L’IA a renvoyé une réponse illisible. Réessaie dans un instant.",
+    "expired": "Suggestion introuvable : clique de nouveau sur ✨ Suggérer.",
+    "nothingToApply": "La suggestion ne propose ni budget ni catégorie : rien à appliquer.",
+    "applied": "✅ Suggestion appliquée : {resolution}.",
+    "resolution": "✨ {details}",
+    "categoryResolution": "Catégorie : {category}"
+  },
+  "report": {
+    "title": "🤖 Conseils",
+    "budgetReached": "🤖 Conseils IA non inclus : plafond mensuel atteint (/config ia-plafond)."
+  }
 }

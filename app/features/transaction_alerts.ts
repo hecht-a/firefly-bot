@@ -23,6 +23,7 @@ import { FireflyClient } from '#services/firefly_client'
 import type { Transaction } from '#types/firefly'
 import { Colors, type InteractionResult, type Message } from '#types/messages'
 import { translator, type Translator } from '#lib/i18n'
+import { AiClient } from '#services/ai/ai_client'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -67,7 +68,8 @@ export default class TransactionAlerts {
     private readonly notifier: Notifier,
     private readonly catalog: FireflyCatalog,
     private readonly settings: SettingsService,
-    private readonly categories: CategoryRepository
+    private readonly categories: CategoryRepository,
+    private readonly ai: AiClient
   ) {}
 
   /**
@@ -296,6 +298,64 @@ export default class TransactionAlerts {
     return {
       budgets,
       categories: orderExpenseCategories(categories, await this.categories.load()),
+      suggest: this.ai.isConfigured && (await this.settings.get('ai')).enabled.suggestions,
+    }
+  }
+
+  /**
+   * Bouton « Appliquer » d'une suggestion IA : budget et catégorie affectés en
+   * une seule mise à jour, alerte d'origine éditée (la réponse est éphémère).
+   */
+  async applySuggestion(
+    journalId: string,
+    names: { budget: string | null; category: string | null },
+    user: InteractionUser
+  ): Promise<InteractionResult> {
+    const tr = await translator()
+    const [budget, category] = await Promise.all([
+      names.budget ? this.catalog.budgetByName(names.budget) : null,
+      names.category ? this.catalog.categoryByName(names.category) : null,
+    ])
+    if (names.budget && !budget) return ephemeral(tr.t('alerts.errors.budgetGone'))
+    if (names.category && !category) return ephemeral(tr.t('alerts.errors.categoryGone'))
+    if (!budget && !category) return ephemeral(tr.t('ai.suggestions.nothingToApply'))
+
+    const details = [
+      category ? tr.t('ai.suggestions.categoryResolution', { category: category.name }) : null,
+      budget ? tr.t('alerts.resolution.budget', { budget: budget.name }) : null,
+    ].filter((part): part is string => part !== null)
+    const resolution = tr.t('ai.suggestions.resolution', { details: details.join(' · ') })
+
+    const alert = await AlertMessage.findBy('journal_id', journalId)
+    if (!alert || !(await AlertMessage.claim(journalId, 'handled', user.id, resolution))) {
+      return ephemeral(tr.t('alerts.errors.alreadyHandled'))
+    }
+    try {
+      await this.firefly.updateJournal(alert.groupId, journalId, {
+        ...(budget ? { budget_id: budget.id } : {}),
+        ...(category ? { category_id: category.id } : {}),
+      })
+    } catch (error) {
+      await AlertMessage.release(journalId)
+      throw error
+    }
+
+    await this.refreshAlert(alert, resolution, user.mention)
+    return ephemeral(tr.t('ai.suggestions.applied', { resolution: details.join(' · ') }))
+  }
+
+  /**
+   * Réédite le message d'alerte d'origine (action lancée depuis une réponse
+   * éphémère). Un échec Discord n'annule pas l'action faite dans Firefly.
+   */
+  async refreshAlert(alert: AlertMessage, resolution: string, userMention: string): Promise<void> {
+    try {
+      await this.notifier.edit(
+        { channelId: alert.channelId, messageId: alert.messageId },
+        await this.resolvedMessage(alert.journalId, resolution, userMention)
+      )
+    } catch (error) {
+      logger.warn({ err: error, journalId: alert.journalId }, 'alerte d’origine non éditée')
     }
   }
 

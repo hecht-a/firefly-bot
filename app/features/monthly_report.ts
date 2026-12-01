@@ -1,4 +1,5 @@
 import { inject } from '@adonisjs/core'
+import app from '@adonisjs/core/services/app'
 import { FireflyApiError, FireflyClient } from '#services/firefly_client'
 import { FireflyCatalog } from '#services/firefly_catalog'
 import { SettingsService } from '#services/settings_service'
@@ -10,6 +11,7 @@ import { expensesDonutConfig, trendChartConfig, type TrendPoint } from '#charts/
 import type { InsightEntry, Transaction } from '#types/firefly'
 import type { OutgoingMessage } from '#types/messages'
 import { translator, type Translator } from '#lib/i18n'
+import AiReport, { withAdvice } from '#features/ai_report'
 
 /**
  * Calcul repris à l'identique de `firefly-notify.py report` (docs/legacy).
@@ -195,16 +197,21 @@ export default class MonthlyReport {
   async build(month: string): Promise<OutgoingMessage> {
     const tr = await translator()
     const report = await this.compute(month, tr)
-    const [donut, categoryDonut, trend] = await Promise.all([
+    const [donut, categoryDonut, points] = await Promise.all([
       chartAttachment(`depenses-${month}.png`, expensesDonutConfig(report.budgets, tr)),
       chartAttachment(`categories-${month}.png`, expensesDonutConfig(report.categories, tr)),
-      this.trend(month, tr).then((points) =>
-        chartAttachment(`tendance-${month}.png`, trendChartConfig(points, tr))
-      ),
+      this.trend(month, tr),
     ])
+    const trend = await chartAttachment(`tendance-${month}.png`, trendChartConfig(points, tr))
+    // Conseils IA (U1) : résolus à l'exécution, ai_report important goals qui importe ce fichier.
+    const advice = await (await app.container.make(AiReport)).advise(report, points, tr)
     return {
       channel: 'reports',
-      ...monthlyReportMessage(report, tr, { donut, trend, categories: categoryDonut }),
+      ...withAdvice(
+        monthlyReportMessage(report, tr, { donut, trend, categories: categoryDonut }),
+        advice,
+        tr
+      ),
     }
   }
 

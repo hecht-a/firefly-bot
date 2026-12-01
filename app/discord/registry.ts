@@ -10,6 +10,7 @@ const modules = [
   () => import('#discord/interactions/overview'),
   () => import('#discord/interactions/transaction_alerts'),
   () => import('#discord/interactions/rules'),
+  () => import('#discord/interactions/ai_suggestions'),
   () => import('#discord/interactions/triage'),
   () => import('#discord/interactions/reports'),
   () => import('#discord/interactions/expense'),

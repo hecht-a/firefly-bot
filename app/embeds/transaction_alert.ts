@@ -21,6 +21,8 @@ export interface AlertChoices {
   budgets: NamedRef[]
   /** Catégories de dépense, déjà triées (par budget). */
   categories: NamedRef[]
+  /** Bouton « ✨ Suggérer » : IA configurée et usage `suggestions` activé. */
+  suggest?: boolean
 }
 
 /** Discord : 25 options par liste ; au plus 2 listes de catégories. */
@@ -85,7 +87,7 @@ export function categorySelects(categories: NamedRef[]): NamedRef[][] {
 
 function actionRows(
   transaction: Transaction,
-  { budgets, categories }: AlertChoices,
+  { budgets, categories, suggest }: AlertChoices,
   options: { disabled: boolean; placeholder?: string },
   tr: Translator
 ): ComponentRow[] {
@@ -128,6 +130,18 @@ function actionRows(
     ])
   })
   rows.push([
+    ...(suggest
+      ? [
+          {
+            kind: 'button' as const,
+            customId: customId('suggest', journalId),
+            label: tr.t('ai.suggestions.button'),
+            style: 'secondary' as const,
+            emoji: '✨',
+            disabled: options.disabled,
+          },
+        ]
+      : []),
     {
       kind: 'button',
       customId: customId('rule', journalId),
