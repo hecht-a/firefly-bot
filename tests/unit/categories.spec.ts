@@ -1,7 +1,6 @@
 import { test } from '@japa/runner'
 import { Secret } from '@adonisjs/core/helpers'
 import type { Logger } from '@adonisjs/core/logger'
-import categoriesConfig from '#config/categories'
 import {
   MANAGED_RULE_PREFIX,
   defineCategories,
@@ -32,10 +31,6 @@ const config: CategoriesConfig = defineCategories({
 })
 
 test.group('Catégories / configuration', () => {
-  test('le fichier config/categories.ts est valide', ({ assert }) => {
-    assert.isAbove(categoriesConfig.categories.length, 20)
-  })
-
   test('refuse un commerçant rattaché à deux catégories', ({ assert }) => {
     assert.throws(
       () =>

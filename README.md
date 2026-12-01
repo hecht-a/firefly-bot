@@ -163,38 +163,27 @@ Si la commande échoue, connecter le data importer au réseau `firefly_firefly_i
 
 ## 6. Catégories
 
-Les catégories décrivent la nature d'une dépense (Carburant, Péage…), plus finement que les budgets (Voiture). Elles sont définies dans [`config/categories.ts`](config/categories.ts), qui fait foi. Chaque catégorie précise :
-- son budget associé ;
-- les **commerçants** qui y vont (nom propre du compte de destination) ;
-- les **sources** de revenus et les **abonnements** Firefly ;
-- éventuellement un **repli** : la catégorie par défaut du budget, appliquée seulement aux opérations encore sans catégorie.
+Les catégories décrivent la nature d'une dépense (Carburant, Péage…), plus finement que les budgets (Voiture). Elles sont stockées en base et gérées depuis Discord avec `/category` (`/categorie` en français), réservée aux admins. Chaque catégorie précise :
+- son budget associé (`/category budget`) ;
+- les **commerçants** qui y vont (nom propre du compte de destination), les **sources** de revenus et les **abonnements** Firefly (`/category attach`, `/category detach`) ;
+- éventuellement une **catégorie par défaut** du budget (`/category fallback`), appliquée seulement aux opérations encore sans catégorie.
 
-Le bot traduit ce fichier en règles Firefly, dans un groupe **« Catégories »** placé après Libellés, Budgets et Abonnements. Seules les règles dont le titre commence par « Catégorie · » sont gérées par le bot : tes règles écrites à la main dans ce groupe ne sont jamais touchées. Les catégories ne sont jamais supprimées.
+Le bot traduit ces catégories en règles Firefly, dans un groupe **« Catégories »** placé après Libellés, Budgets et Abonnements. Seules les règles dont le titre commence par « Catégorie · » sont gérées par le bot : tes règles écrites à la main ne sont jamais touchées. Les catégories Firefly ne sont jamais supprimées.
+
+Au premier démarrage, le bot reprend les règles « Catégorie · … » déjà présentes dans Firefly ; à défaut, il propose une liste générique (en français ou en anglais selon `/config language`).
 
 Procédure :
 
-1. Lister ce qui reste à classer (commerçants, revenus, abonnements des 12 derniers mois) :
+1. Voir ce qui reste à classer (commerçants, revenus, abonnements sans catégorie) : `/category suggestions`.
+2. Rattacher, ajouter ou modifier : `/category attach`, `/category add`, `/category budget`… Les changements sont pris en compte immédiatement par le bot, sans redéploiement.
+3. Vérifier ce qui sera fait dans Firefly : `/category sync` avec `dry-run: true`.
+4. Appliquer, et reclasser l'historique : `/category sync` avec `history: 12`.
 
-```bash
-docker exec firefly-bot node ace firefly:categories:suggest
-```
-
-2. Compléter `config/categories.ts`, puis committer et pousser. Le fichier est compilé dans l'image : un redéploiement est nécessaire.
-3. Vérifier ce qui sera fait, sans rien modifier :
-
-```bash
-docker exec firefly-bot node ace firefly:categories:sync --dry-run
-```
-
-4. Appliquer, et reclasser les 12 derniers mois :
-
-```bash
-docker exec firefly-bot node ace firefly:categories:sync --history=12
-```
+Les mêmes opérations existent en ligne de commande : `node ace firefly:categories:suggest` et `node ace firefly:categories:sync [--dry-run] [--history=12]`.
 
 Côté Discord :
 - **Alertes :** deux listes de catégories (Discord limite une liste à 25 choix). Choisir une catégorie sur une opération sans budget affecte aussi le budget associé et clôt l'alerte.
-- **« Créer une règle » :** le modal propose une catégorie, posée par la règle de renommage. Si `config/categories.ts` classe ce commerçant autrement, le groupe Catégories, exécuté après, l'emporte.
+- **« Créer une règle » :** le modal propose une catégorie, posée par la règle de renommage. Si un commerçant est rattaché à une autre catégorie avec `/category attach`, le groupe Catégories, exécuté après, l'emporte.
 - **Rapport mensuel :** une section « Par catégorie » avec son graphique.
 
 ## 7. Bascule depuis ntfy (fin de l'étape 4)
@@ -239,7 +228,7 @@ Elles sont utilisables à la main, par exemple `docker exec firefly-bot node ace
 | `firefly:consent-reminder` | Rappel d'expiration du consentement si dû |
 | `firefly:import-result` | Résultat de l'import (appelé par `firefly-import.sh`) |
 | `firefly:categories:suggest [--months=12]` | Commerçants, revenus et abonnements à classer |
-| `firefly:categories:sync [--dry-run] [--history=N]` | Catégories et règles « Catégories » depuis `config/categories.ts` |
+| `firefly:categories:sync [--dry-run] [--history=N]` | Catégories et règles « Catégories » depuis les catégories en base (comme `/category sync`) |
 | `queue:scheduler:list` | Planning enregistré |
 
 ## Développement

@@ -76,7 +76,7 @@ function suggestCategory(
 }
 
 /**
- * Ce qui reste à classer dans config/categories.ts.
+ * Ce qui reste à classer (à rattacher avec `/category attach`).
  */
 @inject()
 export default class CategorySuggestions {

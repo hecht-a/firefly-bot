@@ -80,8 +80,6 @@ test.group('Revue phase 1 / catégories', (group) => {
         }) as unknown as FireflyClient
     )
     const bootstrap = await app.container.make(CategoryBootstrap)
-    // L'ancien fichier config/categories.ts est encore présent : on le neutralise.
-    ;(bootstrap as unknown as { legacyFile: () => Promise<[]> }).legacyFile = async () => []
 
     assert.equal(await bootstrap.run(), 'retry')
     assert.isTrue(await repository.isEmpty())

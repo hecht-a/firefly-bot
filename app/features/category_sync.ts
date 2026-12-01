@@ -21,7 +21,7 @@ export interface SyncOptions {
 }
 
 /**
- * Aligne Firefly sur config/categories.ts : catégories manquantes créées,
+ * Aligne Firefly sur les catégories en base : catégories manquantes créées,
  * groupe de règles « Catégories » créé (en dernier, après Libellés, Budgets
  * et Abonnements), règles gérées (titre « Catégorie · … ») créées, mises à
  * jour ou supprimées. Les catégories ne sont jamais supprimées, ni les règles

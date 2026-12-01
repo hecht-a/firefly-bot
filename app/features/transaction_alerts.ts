@@ -220,7 +220,7 @@ export default class TransactionAlerts {
 
   /**
    * Choix d'une catégorie. Si l'opération n'a pas encore de budget et que la
-   * catégorie en a un dans config/categories.ts, il est affecté aussi et
+   * catégorie en a un (`/category budget`), il est affecté aussi et
    * l'alerte est traitée ; sinon l'alerte reste ouverte (budget à choisir).
    */
   async assignCategory(

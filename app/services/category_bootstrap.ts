@@ -8,7 +8,7 @@ import { MANAGED_RULE_PREFIX, type CategoryDefinition } from '#lib/categories'
 import { defaultCategories } from '#settings/default_categories'
 import type { Rule } from '#types/firefly'
 
-export type BootstrapSource = 'existing' | 'legacy' | 'firefly' | 'defaults' | 'retry'
+export type BootstrapSource = 'existing' | 'firefly' | 'defaults' | 'retry'
 
 const BOOTSTRAP_KEY = 'categories_bootstrapped'
 
@@ -50,9 +50,8 @@ export function categoriesFromRules(rules: Rule[]): CategoryDefinition[] {
 }
 
 /**
- * Premier démarrage avec les catégories en base : reprise, dans l'ordre,
- * de l'ancien fichier config/categories.ts s'il existe encore, sinon des
- * règles déjà créées dans Firefly, sinon d'une liste générique.
+ * Premier démarrage : reprise des règles « Catégorie · … » déjà présentes
+ * dans Firefly, sinon d'une liste générique.
  */
 @inject()
 export class CategoryBootstrap {
@@ -68,12 +67,6 @@ export class CategoryBootstrap {
     if (await BotState.read(BOOTSTRAP_KEY)) return 'existing'
     if (!(await this.repository.isEmpty())) return this.mark('existing', 0)
 
-    const legacy = await this.legacyFile()
-    if (legacy.length) {
-      await this.repository.replaceAll(legacy)
-      return this.mark('legacy', legacy.length)
-    }
-
     const fromFirefly = await this.fromFirefly()
     // Firefly injoignable : on réessaiera au prochain démarrage plutôt que
     // d'écrire la liste générique par-dessus des règles bien réelles.
@@ -86,19 +79,6 @@ export class CategoryBootstrap {
     const defaults = defaultCategories(await this.settings.get('locale'))
     await this.repository.replaceAll(defaults)
     return this.mark('defaults', defaults.length)
-  }
-
-  /**
-   * Ancien fichier de configuration (versions précédentes du bot).
-   * À retirer une fois toutes les instances migrées.
-   */
-  private async legacyFile(): Promise<CategoryDefinition[]> {
-    try {
-      const module = await import('#config/categories')
-      return module.default.categories
-    } catch {
-      return []
-    }
   }
 
   /** `null` si Firefly n'a pas pu être lu (à distinguer de « aucune règle »). */

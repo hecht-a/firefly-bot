@@ -3,7 +3,7 @@
  * configurables avec /config prefixes).
  *
  * Exemples :
- *  - `PAIEMENT PAR CARTE X3531 CARREFOUR CITY 12/10` → `CARREFOUR CITY`
+ *  - `PAIEMENT PAR CARTE X1234 CARREFOUR CITY 12/10` → `CARREFOUR CITY`
  *  - `PRELEVEMENT FREE MOBILE` → `FREE MOBILE`
  */
 

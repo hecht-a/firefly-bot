@@ -559,7 +559,7 @@ erDiagram
     <tr><td><code>app/discord/interactions/</code></td><td>commandes slash et gestionnaires de boutons, par fonctionnalité</td></tr>
     <tr><td><code>app/features/</code></td><td>logique métier F1 à F7</td></tr>
     <tr><td><code>app/embeds/</code></td><td>construction des messages</td></tr>
-    <tr><td><code>config/categories.ts</code></td><td>catégories et correspondances (commerçants, revenus, abonnements, repli par budget), traduites en règles Firefly par <code>firefly:categories:sync</code></td></tr>
+    <tr><td><code>app/services/category_repository.ts</code></td><td>catégories en base (tables <code>category_definitions</code> / <code>category_matchers</code>), gérées avec <code>/category</code> : correspondances (commerçants, revenus, abonnements, repli par budget), traduites en règles Firefly par <code>firefly:categories:sync</code></td></tr>
     <tr><td><code>app/charts/</code></td><td>graphiques Chart.js rendus en PNG côté serveur (<code>@napi-rs/canvas</code>, police Inter embarquée), affichés dans les embeds via <code>attachment://</code></td></tr>
     <tr><td><code>app/lib/</code></td><td>format <code>1 234,56 €</code>, périodes, libellés bruts, signature HMAC, sérialisation des erreurs dans les logs</td></tr>
     <tr><td><code>app/models/</code>, <code>database/migrations/</code></td><td>état SQLite</td></tr>

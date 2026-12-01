@@ -1,7 +1,7 @@
 import type { Rule, RuleTrigger } from '#types/firefly'
 
 /**
- * Définition d'une catégorie (voir config/categories.ts).
+ * Définition d'une catégorie (en base, gérée avec `/category`).
  */
 export interface CategoryDefinition {
   name: string
@@ -55,7 +55,8 @@ export function defineCategories(config: CategoriesConfig): CategoriesConfig {
       if (category.budget) fallbacks.set(category.budget, category.name)
     }
   }
-  if (errors.length) throw new Error(`config/categories.ts invalide :\n- ${errors.join('\n- ')}`)
+  if (errors.length)
+    throw new Error(`configuration des catégories invalide :\n- ${errors.join('\n- ')}`)
   return config
 }
 

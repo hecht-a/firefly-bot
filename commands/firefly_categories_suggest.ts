@@ -5,7 +5,7 @@ import { formatEuro } from '#lib/format'
 import { lastDays } from '#lib/period'
 
 /**
- * Aide au remplissage de config/categories.ts : commerçants, sources de
+ * Aide au classement (`/category attach`) : commerçants, sources de
  * revenus et abonnements qui ne sont encore rattachés à aucune catégorie.
  */
 export default class FireflyCategoriesSuggest extends BaseCommand {
@@ -40,7 +40,7 @@ export default class FireflyCategoriesSuggest extends BaseCommand {
       const key = m.suggestion ?? '(à choisir)'
       bySuggestion.set(key, [...(bySuggestion.get(key) ?? []), m.name])
     }
-    this.logger.info('\nSuggestion à copier dans config/categories.ts (à vérifier) :')
+    this.logger.info('\nSuggestions par catégorie (à rattacher avec /category attach) :')
     for (const [category, names] of bySuggestion) {
       this.logger.log(`  // ${category}`)
       this.logger.log(

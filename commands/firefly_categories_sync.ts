@@ -6,7 +6,7 @@ import { lastDays } from '#lib/period'
 export default class FireflyCategoriesSync extends BaseCommand {
   static commandName = 'firefly:categories:sync'
   static description =
-    'Crée catégories et règles « Catégories » dans Firefly depuis config/categories.ts'
+    'Crée catégories et règles « Catégories » dans Firefly depuis les catégories en base'
   static options: CommandOptions = { startApp: true }
 
   @flags.boolean({ description: 'Affiche ce qui serait fait, sans rien modifier' })
