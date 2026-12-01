@@ -1,5 +1,6 @@
 {
   "errors": {
+    "missingFields": "Indique soit le texte (« 12 € boulangerie hier »), soit le montant et la description.",
     "amount": "Le montant doit être positif.",
     "description": "La description est obligatoire.",
     "noCheckingAccount": "Aucun compte courant configuré : utilise /config compte-courant.",

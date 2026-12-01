@@ -1,0 +1,54 @@
+{
+  "apply": "Apply",
+  "cancel": "Cancel",
+  "footer": "Suggested by the AI: nothing is done until you click Apply. Expires after {hours} h.",
+  "none": "None",
+  "unknownTitle": "“{kind}” proposal",
+  "status": {
+    "label": "Status",
+    "error": "Error",
+    "applied": "✅ Applied by {user}",
+    "failed": "⚠️ Failed (requested by {user}): nothing was changed or the action is incomplete",
+    "cancelled": "❌ Cancelled by {user}",
+    "expired": "⌛ Expired: nothing was done"
+  },
+  "errors": {
+    "notFound": "Proposal not found.",
+    "alreadyHandled": "Proposal already handled.",
+    "expired": "Proposal expired: ask again.",
+    "execution": "The action failed: {error}"
+  },
+  "log": {
+    "applied": "🤖 AI proposal applied",
+    "failed": "🤖 AI proposal failed",
+    "by": "By",
+    "kind": "Type",
+    "result": "Result"
+  },
+  "kinds": {
+    "transaction": "Add a transaction",
+    "rule": "Create a rule",
+    "bulk": "Bulk classification"
+  },
+  "transaction": {
+    "title": "🧾 Proposed expense: {amount}",
+    "amount": "Amount",
+    "date": "Date",
+    "account": "Account",
+    "budget": "Budget",
+    "category": "Category",
+    "summary": "Expense of {amount} “{description}” on {date}",
+    "invalid": {
+      "amount": "The amount must be between {min} and {max}.",
+      "date": "Unreadable date.",
+      "future": "The date cannot be in the future.",
+      "tooOld": "The date must be within the last {days} days.",
+      "accountChanged": "The checking account changed since the proposal (“{account}”): ask again."
+    }
+  },
+  "expense": {
+    "notUnderstood": "I could not understand the expense: {reason}\nExample: “12 bakery yesterday”.",
+    "noReason": "amount or description missing.",
+    "invalid": "Proposal rejected: {error}"
+  }
+}

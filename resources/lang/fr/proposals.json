@@ -1,0 +1,54 @@
+{
+  "apply": "Appliquer",
+  "cancel": "Annuler",
+  "footer": "Proposé par l’IA : rien n’est fait tant que tu ne cliques pas sur Appliquer. Expire après {hours} h.",
+  "none": "Aucun",
+  "unknownTitle": "Proposition « {kind} »",
+  "status": {
+    "label": "Statut",
+    "error": "Erreur",
+    "applied": "✅ Appliquée par {user}",
+    "failed": "⚠️ Échec (demandé par {user}) : rien n’a été modifié ou l’action est incomplète",
+    "cancelled": "❌ Annulée par {user}",
+    "expired": "⌛ Expirée : rien n’a été fait"
+  },
+  "errors": {
+    "notFound": "Proposition introuvable.",
+    "alreadyHandled": "Proposition déjà traitée.",
+    "expired": "Proposition expirée : refais la demande.",
+    "execution": "L’action a échoué : {error}"
+  },
+  "log": {
+    "applied": "🤖 Proposition IA appliquée",
+    "failed": "🤖 Proposition IA en échec",
+    "by": "Par",
+    "kind": "Type",
+    "result": "Résultat"
+  },
+  "kinds": {
+    "transaction": "Ajout d’une opération",
+    "rule": "Création d’une règle",
+    "bulk": "Classement en lot"
+  },
+  "transaction": {
+    "title": "🧾 Dépense proposée : {amount}",
+    "amount": "Montant",
+    "date": "Date",
+    "account": "Compte",
+    "budget": "Budget",
+    "category": "Catégorie",
+    "summary": "Dépense de {amount} « {description} » du {date}",
+    "invalid": {
+      "amount": "Le montant doit être compris entre {min} et {max}.",
+      "date": "Date illisible.",
+      "future": "La date ne peut pas être dans le futur.",
+      "tooOld": "La date doit être dans les {days} derniers jours.",
+      "accountChanged": "Le compte courant a changé depuis la proposition (« {account} ») : refais la demande."
+    }
+  },
+  "expense": {
+    "notUnderstood": "Je n’ai pas compris la dépense : {reason}\nExemple : « 12 € boulangerie hier ».",
+    "noReason": "montant ou description manquant.",
+    "invalid": "Proposition refusée : {error}"
+  }
+}

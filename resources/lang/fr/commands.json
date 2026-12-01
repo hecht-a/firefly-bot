@@ -31,7 +31,11 @@
     "options": {
       "amount": { "name": "montant", "description": "Montant en euros" },
       "description": { "name": "description", "description": "Commerçant ou description" },
-      "budget": { "name": "budget", "description": "Budget à affecter" }
+      "budget": { "name": "budget", "description": "Budget à affecter" },
+      "text": {
+        "name": "texte",
+        "description": "Dépense en texte libre, ex. « 12 € boulangerie hier » (proposée par l’IA)"
+      }
     }
   },
   "import": {
@@ -124,7 +128,8 @@
               "advice": "Questions (/conseil)",
               "anomalies": "Anomalies",
               "suggestions": "Suggestions sur les alertes",
-              "goals": "Résumé des objectifs"
+              "goals": "Résumé des objectifs",
+              "actions": "Actions (/depense en texte)"
             }
           },
           "enabled": { "name": "actif", "description": "Usage activé" },

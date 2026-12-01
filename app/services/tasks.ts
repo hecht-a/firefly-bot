@@ -4,6 +4,7 @@ import Triage from '#features/triage'
 import MonthlyReport from '#features/monthly_report'
 import ConsentReminder from '#features/consent_reminder'
 import Advice from '#features/advice'
+import Proposals from '#features/proposals/proposals'
 import { Notifier } from '#discord/notifier'
 import { WebhookRegistrar } from '#services/webhook_registrar'
 import { ErrorReporter } from '#services/error_reporter'
@@ -50,6 +51,12 @@ export const TASKS = {
   async adviceClose() {
     const advice = await app.container.make(Advice)
     await advice.closeInactive()
+  },
+
+  /** Propositions d'actions IA en attente depuis 24 h → expirées, boutons retirés. */
+  async proposalsExpire() {
+    const proposals = await app.container.make(Proposals)
+    await proposals.expirePending()
   },
 } as const
 

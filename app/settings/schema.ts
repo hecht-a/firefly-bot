@@ -40,7 +40,14 @@ export interface BotSettings {
 }
 
 /** Usages de l'IA, activables et configurables séparément. */
-export const AI_USAGES = ['report', 'advice', 'anomalies', 'suggestions', 'goals'] as const
+export const AI_USAGES = [
+  'report',
+  'advice',
+  'anomalies',
+  'suggestions',
+  'goals',
+  'actions',
+] as const
 export type AiUsage = (typeof AI_USAGES)[number]
 
 /** Modèles Claude proposés dans /config ai. */
@@ -81,7 +88,14 @@ export const DEFAULT_SETTINGS: BotSettings = {
   },
   bankRawPrefixes: [...RAW_PREFIXES],
   ai: {
-    enabled: { report: true, advice: true, anomalies: true, suggestions: true, goals: true },
+    enabled: {
+      report: true,
+      advice: true,
+      anomalies: true,
+      suggestions: true,
+      goals: true,
+      actions: true,
+    },
     // Raisonnement (bilan, questions) sur Opus ; tâches courtes et répétées sur Haiku.
     models: {
       report: 'claude-opus-5-5',
@@ -89,6 +103,7 @@ export const DEFAULT_SETTINGS: BotSettings = {
       anomalies: 'claude-haiku-5-5',
       suggestions: 'claude-haiku-5-5',
       goals: 'claude-haiku-5-5',
+      actions: 'claude-haiku-5-5',
     },
     monthlyBudgetUsd: 10,
     anomalyMultiplier: 2.5,
@@ -226,6 +241,22 @@ export function validateSetting<K extends SettingKey>(key: K, value: unknown): B
       return validateAi(key, value) as BotSettings[K]
   }
   return fail(key, 'unknown')
+}
+
+/**
+ * Réglages IA enregistrés complétés par les défauts, sans validation : un
+ * usage ajouté après coup (ex. `actions`) absent de la base prend sa valeur
+ * par défaut (activé, modèle par défaut) au lieu d'être lu `undefined`.
+ */
+export function withAiDefaults(value: unknown): AiSettings {
+  const v = (value && typeof value === 'object' ? value : {}) as Partial<AiSettings>
+  const defaults = DEFAULT_SETTINGS.ai
+  return {
+    ...defaults,
+    ...v,
+    enabled: { ...defaults.enabled, ...(v.enabled ?? {}) },
+    models: { ...defaults.models, ...(v.models ?? {}) },
+  }
 }
 
 /**

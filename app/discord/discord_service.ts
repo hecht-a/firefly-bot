@@ -377,7 +377,12 @@ export class DiscordService {
             flags: result.ephemeral === false ? undefined : MessageFlags.Ephemeral,
           })
         } else {
-          await interaction.editReply(renderMessage(result.message))
+          const sent = await interaction.editReply(renderMessage(result.message))
+          await result
+            .onSent?.({ channelId: sent.channelId, messageId: sent.id })
+            .catch((error) =>
+              this.config.logger.warn({ err: error }, 'suivi du message envoyé en échec')
+            )
         }
         return
       case 'modal':

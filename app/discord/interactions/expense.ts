@@ -3,6 +3,7 @@ import { transactionUrl } from '#config/bot'
 import { SettingsService } from '#services/settings_service'
 import { FireflyApiError, FireflyClient } from '#services/firefly_client'
 import { FireflyCatalog, type NamedRef } from '#services/firefly_catalog'
+import ExpenseFromText, { EXPENSE_TEXT_MAX_LENGTH } from '#features/expense_text'
 import { translator } from '#lib/i18n'
 import { today } from '#lib/period'
 import { Colors, type InteractionResult } from '#types/messages'
@@ -27,6 +28,28 @@ async function resolveBudget(catalog: FireflyCatalog, value: string): Promise<Na
   return catalog.budgetByName(value)
 }
 
+/**
+ * Mode texte libre (A2) : proposition validée par un clic, rien n'est créé ici.
+ */
+async function fromText(
+  text: string,
+  budgetOption: string | number | undefined,
+  userId: string,
+  channelId: string
+): Promise<InteractionResult> {
+  let budget: NamedRef | null = null
+  if (typeof budgetOption === 'string' && budgetOption.trim()) {
+    const catalog = await app.container.make(FireflyCatalog)
+    budget = await resolveBudget(catalog, budgetOption.trim())
+    if (!budget) {
+      const tr = await translator()
+      return warning(tr.t('expense.errors.budgetNotFound', { budget: budgetOption }))
+    }
+  }
+  const expenses = await app.container.make(ExpenseFromText)
+  return expenses.propose({ text, budget, userId, channelId })
+}
+
 function isDuplicateError(error: unknown): boolean {
   return (
     error instanceof FireflyApiError && error.status === 422 && /duplicate/i.test(error.details)
@@ -37,19 +60,20 @@ export const commands: SlashCommand[] = [
   {
     name: 'expense',
     options: [
+      // Mode classique : `amount` + `description` ; mode IA : `text` seul
+      // (les deux autres sont alors ignorées, `budget` s'impose s'il est fourni).
       {
         name: 'amount',
         type: 'number',
-        required: true,
         minValue: 0.01,
       },
       {
         name: 'description',
         type: 'string',
-        required: true,
         maxLength: 255,
       },
       { name: 'budget', type: 'string', autocomplete: true },
+      { name: 'text', type: 'string', maxLength: EXPENSE_TEXT_MAX_LENGTH },
     ],
 
     async autocomplete(option, value) {
@@ -61,8 +85,13 @@ export const commands: SlashCommand[] = [
         .map((b) => ({ name: b.name, value: b.id }))
     },
 
-    async handle({ options }) {
+    async handle({ options, user, channel }) {
       const tr = await translator()
+      const text = typeof options.text === 'string' ? options.text.trim() : ''
+      if (text) return fromText(text, options.budget, user.id, channel?.id ?? '')
+      if (options.amount === undefined || options.description === undefined) {
+        return warning(tr.t('expense.errors.missingFields'))
+      }
       const amount = Number(options.amount)
       const description = String(options.description ?? '').trim()
       if (!Number.isFinite(amount) || amount <= 0) return warning(tr.t('expense.errors.amount'))

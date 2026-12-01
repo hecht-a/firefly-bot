@@ -19,6 +19,7 @@ const modules = [
   () => import('#discord/interactions/categories'),
   () => import('#discord/interactions/goals'),
   () => import('#discord/interactions/advice'),
+  () => import('#discord/interactions/proposals'),
 ]
 
 export async function loadInteractions(): Promise<{

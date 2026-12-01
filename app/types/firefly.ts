@@ -200,4 +200,5 @@ export interface StoreTransactionInput {
   source_id: string
   destination_name?: string
   budget_id?: string
+  category_id?: string
 }

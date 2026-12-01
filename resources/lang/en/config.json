@@ -65,7 +65,8 @@
       "advice": "Questions (/advice)",
       "anomalies": "Anomalies",
       "suggestions": "Suggestions on alerts",
-      "goals": "Goals summary"
+      "goals": "Goals summary",
+      "actions": "Actions (/expense text)"
     },
     "models": {
       "claude-opus-5-5": "Claude Opus 5.5",

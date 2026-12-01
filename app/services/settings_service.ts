@@ -5,6 +5,7 @@ import env from '#start/env'
 import {
   DEFAULT_SETTINGS,
   validateSetting,
+  withAiDefaults,
   type BotSettings,
   type SettingKey,
 } from '#settings/schema'
@@ -60,6 +61,8 @@ export class SettingsService {
         // Valeur illisible : on garde le défaut.
       }
     }
+    // Objet IA fusionné clé par clé : un nouvel usage reçoit sa valeur par défaut.
+    if (stored.ai !== undefined) stored.ai = withAiDefaults(stored.ai)
     const value = { ...DEFAULT_SETTINGS, ...stored } as BotSettings
     this.#cache = { value, at: Date.now() }
     return value

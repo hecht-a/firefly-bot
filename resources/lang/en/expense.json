@@ -1,5 +1,6 @@
 {
   "errors": {
+    "missingFields": "Give either the text (“12 bakery yesterday”) or both the amount and the description.",
     "amount": "The amount must be positive.",
     "description": "The description is required.",
     "noCheckingAccount": "No checking account configured: use /config checking-account.",

@@ -118,6 +118,15 @@ export interface Modal {
  */
 export type InteractionResult =
   | { type: 'update'; message: Message }
-  | { type: 'reply'; message: Message; ephemeral?: boolean }
+  | {
+      type: 'reply'
+      message: Message
+      ephemeral?: boolean
+      /**
+       * Appelé avec les identifiants du message une fois posté (réponse d'une
+       * commande), ex. pour retrouver une carte de proposition à l'expiration.
+       */
+      onSent?: (ref: { channelId: string; messageId: string }) => Promise<void>
+    }
   | { type: 'modal'; modal: Modal }
   | { type: 'none' }

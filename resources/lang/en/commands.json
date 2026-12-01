@@ -31,7 +31,11 @@
     "options": {
       "amount": { "name": "amount", "description": "Amount" },
       "description": { "name": "description", "description": "Merchant or description" },
-      "budget": { "name": "budget", "description": "Budget to assign" }
+      "budget": { "name": "budget", "description": "Budget to assign" },
+      "text": {
+        "name": "text",
+        "description": "Expense in free text, e.g. “12 bakery yesterday” (proposed by the AI)"
+      }
     }
   },
   "import": {
@@ -124,7 +128,8 @@
               "advice": "Questions (/advice)",
               "anomalies": "Anomalies",
               "suggestions": "Suggestions on alerts",
-              "goals": "Goals summary"
+              "goals": "Goals summary",
+              "actions": "Actions (/expense text)"
             }
           },
           "enabled": { "name": "enabled", "description": "Usage enabled" },

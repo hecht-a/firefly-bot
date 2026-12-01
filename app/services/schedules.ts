@@ -23,6 +23,8 @@ const TASKS = Object.keys(SCHEDULE_IDS) as ScheduledTask[]
 export const INTERNAL_SCHEDULES = {
   /** Clôture des fils `/advice` inactifs depuis 24 h. */
   adviceClose: { id: 'advice-close-hourly', cron: '23 * * * *' },
+  /** Expiration des propositions d'actions IA (24 h). */
+  proposalsExpire: { id: 'proposals-expire-hourly', cron: '41 * * * *' },
 } as const satisfies Partial<Record<TaskName, { id: string; cron: string }>>
 
 async function registerTask(task: ScheduledTask, cron: string): Promise<void> {
