@@ -32,8 +32,10 @@ export function defineCategories(config: CategoriesConfig): CategoriesConfig {
   const names = new Set<string>()
 
   for (const category of config.categories) {
-    if (names.has(category.name)) errors.push(`catégorie en double : ${category.name}`)
-    names.add(category.name)
+    // Insensible à la casse, comme Firefly et l'index de la base.
+    const lowered = category.name.toLowerCase()
+    if (names.has(lowered)) errors.push(`catégorie en double : ${category.name}`)
+    names.add(lowered)
     for (const [kind, values] of [
       ['commerçant', category.merchants],
       ['source', category.sources],

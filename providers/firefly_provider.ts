@@ -93,4 +93,20 @@ export default class FireflyProvider {
       return client
     })
   }
+
+  /**
+   * Tous les process (serveur, worker, commandes Ace) reprennent les réglages
+   * de l'environnement au premier démarrage : le worker n'utilise jamais les
+   * valeurs par défaut en attendant le serveur. Idempotent.
+   */
+  async ready() {
+    if (this.app.getEnvironment() === 'test') return
+    try {
+      const settings = await this.app.container.make(SettingsService)
+      await settings.seed()
+    } catch (error) {
+      const logger = await this.app.container.make('logger')
+      logger.warn({ err: error }, 'reprise des réglages impossible (migrations en attente ?)')
+    }
+  }
 }

@@ -13,7 +13,8 @@ const MATCHER_FIELD: Record<MatcherType, 'merchants' | 'sources' | 'bills'> = {
 }
 
 /** Motifs de refus ; message traduit `categories.errors.<code>` (resources/lang). */
-export type CategoryErrorCode = 'exists' | 'noBudget' | 'notAttached' | 'notFound' | 'invalid'
+export type CategoryErrorCode =
+  'exists' | 'noBudget' | 'notAttached' | 'notFound' | 'invalid' | 'emptySync'
 
 /**
  * Erreur métier sur les catégories, affichée par `/categorie`.
@@ -63,10 +64,12 @@ export class CategoryRepository {
    * Configuration complète, dans l'ordre d'affichage.
    */
   async load(): Promise<CategoriesConfig> {
-    const [definitions, matchers, ruleGroups] = await Promise.all([
-      db.from('category_definitions').orderBy('position').orderBy('id') as Promise<DefinitionRow[]>,
-      db.from('category_matchers').orderBy('id') as Promise<MatcherRow[]>,
-      this.settings.get('ruleGroups'),
+    const ruleGroups = await this.settings.get('ruleGroups')
+    // Lecture cohérente : jamais des catégories sans leurs correspondances
+    // pendant un replaceAll d'un autre process.
+    const [definitions, matchers] = await db.transaction(async (trx) => [
+      (await trx.from('category_definitions').orderBy('position').orderBy('id')) as DefinitionRow[],
+      (await trx.from('category_matchers').orderBy('id')) as MatcherRow[],
     ])
     return {
       ruleGroup: ruleGroups.categories,
@@ -158,8 +161,10 @@ export class CategoryRepository {
   async setBudget(name: string, budget: string | null): Promise<void> {
     await this.update((categories) => {
       const category = find(categories, name)
+      // Changement de budget : la catégorie n'est plus la catégorie par défaut
+      // (le nouveau budget peut déjà en avoir une).
+      if (category.budget !== (budget ?? undefined)) category.fallback = false
       category.budget = budget ?? undefined
-      if (!budget) category.fallback = false
     })
   }
 

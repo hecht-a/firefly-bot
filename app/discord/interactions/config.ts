@@ -1,4 +1,5 @@
 import app from '@adonisjs/core/services/app'
+import botConfig from '#config/bot'
 import { SettingsService } from '#services/settings_service'
 import { FireflyCatalog } from '#services/firefly_catalog'
 import { registerSchedules } from '#services/schedules'
@@ -165,7 +166,16 @@ async function save<K extends SettingKey>(
   const settings = await app.container.make(SettingsService)
   const before = await settings.get(key)
   const after = await settings.set(key, value, ctx.user.id)
-  if (key === 'schedule') await registerSchedules(after as BotSettings['schedule'])
+  if (key === 'schedule') {
+    try {
+      await registerSchedules(after as BotSettings['schedule'])
+    } catch (error) {
+      // Planning refusé : on remet l'ancien horaire pour ne rien laisser d'incohérent.
+      await settings.set(key, before, ctx.user.id)
+      await registerSchedules(before as BotSettings['schedule']).catch(() => {})
+      throw error
+    }
+  }
   // Relu après l'enregistrement : `/config langue` répond déjà dans la nouvelle langue.
   const tr = await translator()
   return embedsReply([
@@ -239,7 +249,10 @@ const subcommandHandlers: Record<string, Handler> = {
   },
 
   async 'role'(ctx) {
-    return save(ctx, 'actorRoleId', text(ctx.options.role) || null)
+    const roleId = text(ctx.options.role) || null
+    // @everyone a l'identifiant du serveur : tous les membres pourraient agir.
+    if (roleId === botConfig.guildId) throw new InvalidSettingError('actorRoleId', 'everyone')
+    return save(ctx, 'actorRoleId', roleId)
   },
 
   async 'seuil'(ctx) {

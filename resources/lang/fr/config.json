@@ -61,6 +61,7 @@
     "isoDate": "date AAAA-MM-JJ attendue",
     "ruleGroups": "noms des groupes labels, budgets, categories attendus",
     "cron": "expression cron à 5 champs attendue pour chaque tâche",
+    "everyone": "le rôle @everyone donnerait les droits à tous les membres : choisis un rôle dédié",
     "unknown": "réglage inconnu"
   }
 }

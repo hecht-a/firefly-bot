@@ -61,6 +61,7 @@
     "isoDate": "YYYY-MM-DD date expected",
     "ruleGroups": "names of the labels, budgets, categories groups expected",
     "cron": "5-field cron expression expected for each task",
+    "everyone": "@everyone would give every member access: pick a dedicated role",
     "unknown": "unknown setting"
   }
 }

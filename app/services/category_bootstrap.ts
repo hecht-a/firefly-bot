@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
+import BotState from '#models/bot_state'
 import { CategoryRepository } from '#services/category_repository'
 import { FireflyClient } from '#services/firefly_client'
 import { SettingsService } from '#services/settings_service'
@@ -7,7 +8,9 @@ import { MANAGED_RULE_PREFIX, type CategoryDefinition } from '#lib/categories'
 import { defaultCategories } from '#settings/default_categories'
 import type { Rule } from '#types/firefly'
 
-export type BootstrapSource = 'existing' | 'legacy' | 'firefly' | 'defaults'
+export type BootstrapSource = 'existing' | 'legacy' | 'firefly' | 'defaults' | 'retry'
+
+const BOOTSTRAP_KEY = 'categories_bootstrapped'
 
 /**
  * Reconstruit des catégories à partir des règles gérées par le bot dans
@@ -60,23 +63,29 @@ export class CategoryBootstrap {
   ) {}
 
   async run(): Promise<BootstrapSource> {
-    if (!(await this.repository.isEmpty())) return 'existing'
+    // Marqueur persistant : supprimer ensuite toutes ses catégories ne relance
+    // jamais une reprise au redémarrage.
+    if (await BotState.read(BOOTSTRAP_KEY)) return 'existing'
+    if (!(await this.repository.isEmpty())) return this.mark('existing', 0)
 
     const legacy = await this.legacyFile()
     if (legacy.length) {
       await this.repository.replaceAll(legacy)
-      return this.done('legacy', legacy.length)
+      return this.mark('legacy', legacy.length)
     }
 
     const fromFirefly = await this.fromFirefly()
+    // Firefly injoignable : on réessaiera au prochain démarrage plutôt que
+    // d'écrire la liste générique par-dessus des règles bien réelles.
+    if (fromFirefly === null) return 'retry'
     if (fromFirefly.length) {
       await this.repository.replaceAll(fromFirefly)
-      return this.done('firefly', fromFirefly.length)
+      return this.mark('firefly', fromFirefly.length)
     }
 
     const defaults = defaultCategories(await this.settings.get('locale'))
     await this.repository.replaceAll(defaults)
-    return this.done('defaults', defaults.length)
+    return this.mark('defaults', defaults.length)
   }
 
   /**
@@ -92,7 +101,8 @@ export class CategoryBootstrap {
     }
   }
 
-  private async fromFirefly(): Promise<CategoryDefinition[]> {
+  /** `null` si Firefly n'a pas pu être lu (à distinguer de « aucune règle »). */
+  private async fromFirefly(): Promise<CategoryDefinition[] | null> {
     try {
       const title = (await this.settings.get('ruleGroups')).categories
       const group = (await this.firefly.listRuleGroups()).find((g) => g.attributes.title === title)
@@ -100,12 +110,16 @@ export class CategoryBootstrap {
       const rules = await this.firefly.listRulesInGroup(group.id)
       return categoriesFromRules(rules.map((r) => r.attributes))
     } catch (error) {
-      logger.warn({ err: error }, 'reprise des catégories depuis Firefly impossible')
-      return []
+      logger.warn(
+        { err: error },
+        'reprise des catégories depuis Firefly impossible, nouvel essai au prochain démarrage'
+      )
+      return null
     }
   }
 
-  private done(source: BootstrapSource, count: number): BootstrapSource {
+  private async mark(source: BootstrapSource, count: number): Promise<BootstrapSource> {
+    await BotState.write(BOOTSTRAP_KEY, source)
     logger.info({ source, count }, 'catégories initialisées en base')
     return source
   }

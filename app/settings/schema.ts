@@ -1,3 +1,4 @@
+import { CronExpressionParser } from 'cron-parser'
 import { RAW_PREFIXES } from '#lib/merchant'
 
 /**
@@ -79,6 +80,7 @@ export type InvalidSettingCode =
   | 'isoDate'
   | 'ruleGroups'
   | 'cron'
+  | 'everyone'
   | 'unknown'
 
 /**
@@ -116,7 +118,15 @@ function stringList(key: SettingKey, value: unknown): string[] {
  */
 export function isValidCron(expression: string): boolean {
   const fields = expression.trim().split(/\s+/)
-  return fields.length === 5 && fields.every((f) => CRON_FIELD.test(f))
+  if (fields.length !== 5 || !fields.every((f) => CRON_FIELD.test(f))) return false
+  // Même parseur que le planificateur (@adonisjs/queue) : rejette 99 * * * *,
+  // */0, 0 9 31 2 *… qui feraient échouer l'enregistrement du planning.
+  try {
+    CronExpressionParser.parse(expression.trim()).next()
+    return true
+  } catch {
+    return false
+  }
 }
 
 /**

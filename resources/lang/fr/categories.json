@@ -73,6 +73,7 @@
     "noBudget": "« {name} » n’a pas de budget associé.",
     "notAttached": "« {value} » n’est rattaché à aucune catégorie.",
     "notFound": "Catégorie « {name} » introuvable.",
-    "invalid": "{details}"
+    "invalid": "{details}",
+    "emptySync": "Aucune catégorie configurée : la synchro supprimerait toutes les règles « Catégorie · … » de Firefly. Ajoute des catégories avec /categorie ajouter d’abord."
   }
 }

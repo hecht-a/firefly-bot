@@ -1,7 +1,7 @@
 import { inject } from '@adonisjs/core'
 import { FireflyClient } from '#services/firefly_client'
 import { FireflyCatalog } from '#services/firefly_catalog'
-import { CategoryRepository } from '#services/category_repository'
+import { CategoryError, CategoryRepository } from '#services/category_repository'
 import { MANAGED_RULE_PREFIX, desiredRules, sameRule, type CategoriesConfig } from '#lib/categories'
 import type { Resource, Rule } from '#types/firefly'
 
@@ -46,8 +46,24 @@ export default class CategorySync {
     const managed = currentRules.filter((r) => r.attributes.title.startsWith(MANAGED_RULE_PREFIX))
     const desired = desiredRules(config)
 
+    // Garde-fou : une configuration vide supprimerait toutes les règles gérées
+    // (ex. base pas encore initialisée).
+    if (config.categories.length === 0 && managed.length > 0) throw new CategoryError('emptySync')
+
+    // Règles gérées restées dans un ancien groupe (après /config groupes categories) :
+    // elles seraient en double avec celles du nouveau groupe.
+    const strays: { id: string; title: string; group: string }[] = []
+    for (const other of groups.filter((g) => g.id !== group?.id)) {
+      for (const rule of await this.firefly.listRulesInGroup(other.id)) {
+        if (rule.attributes.title.startsWith(MANAGED_RULE_PREFIX))
+          strays.push({ id: rule.id, title: rule.attributes.title, group: other.attributes.title })
+      }
+    }
+
     const plan = computePlan(config, existingCategories, group !== null, managed, desired)
+    plan.deleteRules.push(...strays.map((r) => `${r.title} (${r.group})`))
     if (options.dryRun) return plan
+    for (const rule of strays) await this.firefly.deleteRule(rule.id)
 
     for (const name of plan.createCategories) await this.firefly.createCategory(name)
 

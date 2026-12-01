@@ -212,6 +212,9 @@ importers:
       chart.js:
         specifier: 4.6.1
         version: 4.6.1
+      cron-parser:
+        specifier: 5.10.7
+        version: 5.10.7
       discord.js:
         specifier: ^14.28.1
         version: 14.28.1

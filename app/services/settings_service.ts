@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
+import logger from '@adonisjs/core/services/logger'
 import env from '#start/env'
 import {
   DEFAULT_SETTINGS,
@@ -102,7 +103,15 @@ export class SettingsService {
     const seeded: SettingKey[] = []
     for (const [key, value] of Object.entries(values) as [SettingKey, unknown][]) {
       if (existing.has(key)) continue
-      const valid = validateSetting(key, value)
+      let valid: unknown
+      try {
+        valid = validateSetting(key, value)
+      } catch (error) {
+        // Ancienne valeur d'environnement refusée (ex. ALERT_THRESHOLD=0) :
+        // on garde le défaut plutôt que d'empêcher le démarrage.
+        logger.warn({ err: error, key }, 'réglage initial ignoré, valeur par défaut conservée')
+        continue
+      }
       await db
         .table('settings')
         .insert({ key, value: JSON.stringify(valid), updated_at: DateTime.now().toSQL() })
