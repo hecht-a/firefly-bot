@@ -5,6 +5,9 @@ import { Notifier } from '#discord/notifier'
 import BudgetAlert from '#models/budget_alert'
 import { budgetAlertMessage, type TopExpense } from '#embeds/budget_alert'
 import { currentMonth, monthPeriod, today, type Period } from '#lib/period'
+import { chartAttachment } from '#charts/renderer'
+import { budgetPaceChartConfig, cumulativeByDay } from '#charts/budget_pace'
+import type { FileAttachment } from '#types/messages'
 
 export type BudgetLevel = 80 | 100
 
@@ -52,8 +55,8 @@ export default class BudgetAlerts {
       if (!(await BudgetAlert.record(status.id, month, level))) continue
 
       try {
-        const top = await this.topExpenses(status.id, period)
-        await this.notifier.send(budgetAlertMessage(status, level, month, top))
+        const { top, chart } = await this.details(status, period, month)
+        await this.notifier.send(budgetAlertMessage(status, level, month, top, chart))
         sent++
       } catch (error) {
         // Échec d'envoi : on libère le seuil pour que le prochain passage réessaie.
@@ -68,18 +71,33 @@ export default class BudgetAlerts {
     return sent
   }
 
-  private async topExpenses(budgetId: string, period: Period): Promise<TopExpense[]> {
-    const transactions = await this.firefly.listBudgetTransactions(budgetId, {
+  /**
+   * Plus grosses dépenses du mois et graphique du rythme de dépense
+   * (une seule lecture des transactions du budget).
+   */
+  private async details(
+    status: BudgetStatus,
+    period: Period,
+    month: string
+  ): Promise<{ top: TopExpense[]; chart: FileAttachment | null }> {
+    const transactions = await this.firefly.listBudgetTransactions(status.id, {
       type: 'withdrawal',
       ...period,
     })
-    return transactions
-      .map((t) => ({
-        date: t.date,
-        description: t.description,
-        amount: Math.abs(Number.parseFloat(t.amount)),
-      }))
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, TOP_EXPENSES)
+    const expenses = transactions.map((t) => ({
+      date: t.date,
+      description: t.description,
+      amount: Math.abs(Number.parseFloat(t.amount)),
+    }))
+    const top = [...expenses].sort((a, b) => b.amount - a.amount).slice(0, TOP_EXPENSES)
+    const chart = await chartAttachment(
+      `rythme-${status.id}.png`,
+      budgetPaceChartConfig({
+        month,
+        limit: status.limit,
+        cumulative: cumulativeByDay(expenses, month, period.end),
+      })
+    )
+    return { top, chart }
   }
 }

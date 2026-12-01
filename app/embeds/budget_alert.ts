@@ -1,5 +1,5 @@
 import { formatDate, formatEuro, formatMonth, formatPercent, progressBar } from '#lib/format'
-import { Colors, type OutgoingMessage } from '#types/messages'
+import { Colors, type FileAttachment, type OutgoingMessage } from '#types/messages'
 import type { BudgetStatus } from '#services/budget_status'
 
 export interface TopExpense {
@@ -15,7 +15,8 @@ export function budgetAlertMessage(
   status: BudgetStatus,
   level: 80 | 100,
   month: string,
-  topExpenses: TopExpense[]
+  topExpenses: TopExpense[],
+  chart: FileAttachment | null = null
 ): OutgoingMessage {
   const icon = level === 100 ? '🔴' : '🟠'
   const remaining = status.limit - status.spent
@@ -25,6 +26,7 @@ export function budgetAlertMessage(
 
   return {
     channel: 'finances',
+    files: chart ? [chart] : undefined,
     embeds: [
       {
         title: `${icon} Budget ${status.name} : ${formatPercent(status.ratio)}`,
@@ -40,6 +42,8 @@ export function budgetAlertMessage(
           },
           ...(top ? [{ name: 'Plus grosses dépenses du mois', value: top }] : []),
         ],
+        // Dépense cumulée du mois face au rythme régulier jusqu'à la limite
+        image: chart?.name,
         timestamp: new Date().toISOString(),
       },
     ],

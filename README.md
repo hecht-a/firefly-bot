@@ -10,7 +10,13 @@ Bot Discord interactif pour [Firefly III](https://www.firefly-iii.org/). Il remp
 - **F6** Commandes `/solde`, `/budgets`, `/rapport [mois]`, `/trier`, `/check`, `/depense`, `/import`
 - **F7** Résultat de l'import du soir, pannes de l'API, rappel du consentement bancaire
 
-Stack : AdonisJS v7 (TypeScript, Node 26), discord.js v14, Lucid + SQLite, `@adonisjs/queue` (driver base de données), `@adonisjs/cache`.
+Graphiques intégrés aux embeds (PNG dessinés par le bot, thème clair) :
+- `/budgets` : dépensé par rapport à la limite, avec les seuils 80 % et 100 % ;
+- `/solde` : patrimoine net sur 12 mois ;
+- `/rapport` et rapport mensuel : répartition par budget, tendance sur 6 mois ;
+- alerte de budget : dépense cumulée du mois face au rythme régulier.
+
+Stack : AdonisJS v7 (TypeScript, Node 26), discord.js v14, Lucid + SQLite, `@adonisjs/queue` (driver base de données), `@adonisjs/cache`, Chart.js rendu côté serveur avec `@napi-rs/canvas` (police Inter embarquée, licence OFL dans `resources/fonts`).
 
 ## Architecture
 

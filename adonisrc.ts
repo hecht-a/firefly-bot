@@ -57,5 +57,8 @@ export default defineConfig({
     forceExit: false,
   },
 
-  metaFiles: [],
+  /**
+   * Copiés dans le build : police embarquée pour les graphiques.
+   */
+  metaFiles: [{ pattern: 'resources/**/*', reloadServer: false }],
 })

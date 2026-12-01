@@ -6,6 +6,7 @@ import type {
   Bill,
   Budget,
   BudgetLimit,
+  ChartDataSet,
   InsightEntry,
   ListResponse,
   Resource,
@@ -250,6 +251,28 @@ export class FireflyClient extends EventEmitter<{
    */
   async insight(kind: string, period: { start: string; end: string }): Promise<InsightEntry[]> {
     return this.request<InsightEntry[]>('GET', `/insight/${kind}`, { query: period })
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Graphiques                                                           */
+  /* ------------------------------------------------------------------ */
+
+  /**
+   * Soldes des comptes (actifs et passifs) par période (`/chart/account/overview`).
+   */
+  async accountBalanceHistory(params: {
+    start: string
+    end: string
+    period?: '1D' | '1W' | '1M' | '3M' | '6M' | '1Y'
+  }): Promise<ChartDataSet[]> {
+    return this.request<ChartDataSet[]>('GET', '/chart/account/overview', {
+      query: {
+        start: params.start,
+        end: params.end,
+        period: params.period ?? '1M',
+        preselected: 'all',
+      },
+    })
   }
 
   /* ------------------------------------------------------------------ */

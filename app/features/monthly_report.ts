@@ -2,8 +2,11 @@ import { inject } from '@adonisjs/core'
 import { FireflyApiError, FireflyClient } from '#services/firefly_client'
 import { FireflyCatalog } from '#services/firefly_catalog'
 import botConfig from '#config/bot'
-import { monthPeriod, previousMonth, type Period } from '#lib/period'
+import cache from '@adonisjs/cache/services/main'
+import { currentMonth, monthPeriod, previousMonth, type Period } from '#lib/period'
 import { monthlyReportMessage } from '#embeds/monthly_report'
+import { chartAttachment } from '#charts/renderer'
+import { expensesDonutConfig, trendChartConfig, type TrendPoint } from '#charts/report'
 import type { InsightEntry, Transaction } from '#types/firefly'
 import type { OutgoingMessage } from '#types/messages'
 
@@ -48,6 +51,9 @@ export interface Report {
 }
 
 export const NO_BUDGET_LABEL = '(sans budget)'
+
+/** Profondeur du graphique de tendance du rapport, en mois. */
+const TREND_MONTHS = 6
 const TOP_COUNT = 5
 
 /**
@@ -153,7 +159,47 @@ export default class MonthlyReport {
 
   /** `month` au format AAAA-MM. */
   async build(month: string): Promise<OutgoingMessage> {
-    return { channel: 'reports', ...monthlyReportMessage(await this.compute(month)) }
+    const report = await this.compute(month)
+    const [donut, trend] = await Promise.all([
+      chartAttachment(`depenses-${month}.png`, expensesDonutConfig(report.budgets)),
+      this.trend(month).then((points) =>
+        chartAttachment(`tendance-${month}.png`, trendChartConfig(points))
+      ),
+    ])
+    return { channel: 'reports', ...monthlyReportMessage(report, { donut, trend }) }
+  }
+
+  /**
+   * Revenus, dépenses et épargne des `TREND_MONTHS` mois jusqu'à `month`,
+   * avec le même calcul que le rapport. Les mois clos sont mis en cache 6 h
+   * (un rapport relance sinon ~10 appels Firefly par mois affiché).
+   */
+  private async trend(month: string): Promise<TrendPoint[]> {
+    const months: string[] = [month]
+    while (months.length < TREND_MONTHS) months.unshift(previousMonth(months[0]))
+    const current = currentMonth()
+    const points: TrendPoint[] = []
+    for (const m of months) {
+      try {
+        const report =
+          m < current
+            ? await cache.getOrSet({
+                key: `report:${m}`,
+                ttl: '6h',
+                factory: () => this.compute(m),
+              })
+            : await this.compute(m)
+        points.push({
+          month: m,
+          income: report.income,
+          expenses: report.expenses,
+          savings: report.savings,
+        })
+      } catch {
+        // Mois illisible (Firefly lent, données absentes) : on l'omet du graphique.
+      }
+    }
+    return points
   }
 
   async compute(month: string): Promise<Report> {

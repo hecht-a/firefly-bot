@@ -44,6 +44,7 @@ export function renderEmbed(embed: Embed): APIEmbed {
     color: embed.color,
     timestamp: embed.timestamp,
     footer: embed.footer ? { text: clip(embed.footer, LIMITS.footer) } : undefined,
+    image: embed.image ? { url: `attachment://${embed.image}` } : undefined,
     fields: embed.fields?.slice(0, LIMITS.fields).map((field) => ({
       name: clip(field.name, LIMITS.fieldName),
       value: clip(field.value || '—', LIMITS.fieldValue),
@@ -116,12 +117,14 @@ export function renderPayload(message: Message): {
   embeds: APIEmbed[]
   components: APIActionRowComponent<APIComponentInMessageActionRow>[]
   allowedMentions: { parse: [] }
+  files?: { attachment: Buffer; name: string }[]
 } {
   return {
     content: message.content,
     embeds: message.embeds.slice(0, 10).map(renderEmbed),
     components: renderRows(message.components),
     allowedMentions: { parse: [] },
+    files: message.files?.map((file) => ({ attachment: file.data, name: file.name })),
   }
 }
 

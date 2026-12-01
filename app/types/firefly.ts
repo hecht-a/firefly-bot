@@ -161,6 +161,15 @@ export interface Webhook {
   deliveries?: string[]
 }
 
+/** Série renvoyée par les endpoints `/chart/*` (clé = date ou libellé). */
+export interface ChartDataSet {
+  label: string
+  currency_code?: string
+  start_date?: string
+  end_date?: string
+  entries: Record<string, number | string>
+}
+
 /** Ligne renvoyée par les endpoints `/insight/*`. */
 export interface InsightEntry {
   id?: string

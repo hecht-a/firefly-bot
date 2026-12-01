@@ -21,6 +21,7 @@
     "#services/*": "./app/services/*.js",
     "#features/*": "./app/features/*.js",
     "#embeds/*": "./app/embeds/*.js",
+    "#charts/*": "./app/charts/*.js",
     "#jobs/*": "./app/jobs/*.js",
     "#discord/*": "./app/discord/*.js",
     "#lib/*": "./app/lib/*.js",
@@ -59,8 +60,10 @@
     "@adonisjs/core": "^7.7.0",
     "@adonisjs/lucid": "^22.5.0",
     "@adonisjs/queue": "^0.7.0",
+    "@napi-rs/canvas": "1.1.1",
     "@vinejs/vine": "^4.4.0",
     "better-sqlite3": "^13.2.0",
+    "chart.js": "4.6.1",
     "discord.js": "^14.28.1",
     "luxon": "^3.7.2",
     "reflect-metadata": "^0.2.2"

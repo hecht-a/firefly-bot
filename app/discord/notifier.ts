@@ -39,6 +39,7 @@ export class Notifier {
     const channelId = this.channelId(message.channel)
     const result = (await this.#rest.post(Routes.channelMessages(channelId), {
       body: renderMessage(message),
+      files: message.files?.map((file) => ({ name: file.name, data: file.data })),
     })) as RESTPostAPIChannelMessageResult
     return { channelId, messageId: result.id }
   }
@@ -52,6 +53,7 @@ export class Notifier {
   async edit(ref: SentMessage, message: Message): Promise<void> {
     await this.#rest.patch(Routes.channelMessage(ref.channelId, ref.messageId), {
       body: renderMessage(message),
+      files: message.files?.map((file) => ({ name: file.name, data: file.data })),
     })
   }
 

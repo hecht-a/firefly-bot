@@ -35,8 +35,8 @@ export const commands: SlashCommand[] = [
       }
       const report = await app.container.make(MonthlyReport)
       // Le rapport répond dans l'interaction : le salon cible est ignoré.
-      const { embeds, components, content } = await report.build(month)
-      return { type: 'reply', message: { embeds, components, content } }
+      const { embeds, components, content, files } = await report.build(month)
+      return { type: 'reply', message: { embeds, components, content, files } }
     },
   },
 ]

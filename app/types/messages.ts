@@ -34,6 +34,14 @@ export interface Embed {
   fields?: EmbedField[]
   footer?: string
   timestamp?: string
+  /** Nom d'un fichier joint au message, affiché comme image de l'embed. */
+  image?: string
+}
+
+/** Fichier joint (ex. graphique PNG). */
+export interface FileAttachment {
+  name: string
+  data: Buffer
 }
 
 export type ButtonStyle = 'primary' | 'secondary' | 'success' | 'danger'
@@ -79,6 +87,7 @@ export interface Message {
   content?: string
   embeds: Embed[]
   components?: ComponentRow[]
+  files?: FileAttachment[]
 }
 
 export interface OutgoingMessage extends Message {
