@@ -109,12 +109,11 @@ export default class Overview {
       height: budgetsChartHeight(statuses),
     })
 
-    // Avec le graphique, le texte reste compact (pas de barres en caractères).
+    // Le texte reste complet ; le graphique s'ajoute en dessous.
     const lines = statuses.map((s) => {
       if (s.limit <= 0) return `**${s.name}** · ${formatEuro(s.spent)} (sans limite)`
       const icon = s.ratio >= 1 ? '🔴' : s.ratio >= 0.8 ? '🟠' : '🟢'
-      const bar = chart ? '' : `\n\`${progressBar(s.ratio)}\``
-      return `${icon} **${s.name}** · ${formatEuro(s.spent)} / ${formatEuro(s.limit)} (${formatPercent(s.ratio)})${bar}`
+      return `${icon} **${s.name}** · ${formatEuro(s.spent)} / ${formatEuro(s.limit)}\n\`${progressBar(s.ratio)}\` ${formatPercent(s.ratio)}`
     })
 
     return {
