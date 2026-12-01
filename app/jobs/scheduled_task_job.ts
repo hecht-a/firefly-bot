@@ -29,6 +29,6 @@ export default class ScheduledTaskJob extends Job<Payload> {
 
   async failed(error: Error) {
     const reporter = await app.container.make(ErrorReporter)
-    await reporter.report(`Tâche planifiée « ${this.payload.task} »`, error)
+    await reporter.report('scheduledTask', error, { task: this.payload.task })
   }
 }

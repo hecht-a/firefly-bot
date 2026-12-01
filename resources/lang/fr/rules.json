@@ -1,0 +1,45 @@
+{
+  "modal": {
+    "title": "Créer une règle",
+    "name": "Nom propre du commerçant",
+    "budget": "Budget (vide = aucun)",
+    "budgetPlaceholder": "Nom d’un budget Firefly",
+    "category": "Catégorie (vide = aucune)",
+    "categoryPlaceholder": "Ex. Alimentation, Carburant, Streaming…",
+    "keyword": "Mot-clé du libellé brut"
+  },
+  "validation": {
+    "fields": {
+      "name": "Nom propre",
+      "budget": "Budget",
+      "category": "Catégorie",
+      "keyword": "Mot-clé"
+    },
+    "messages": {
+      "required": "{field} : champ obligatoire",
+      "string": "{field} : texte attendu",
+      "minLength": "{field} : au moins {min} caractères",
+      "maxLength": "{field} : au plus {max} caractères"
+    }
+  },
+  "errors": {
+    "invalidForm": "⚠️ Formulaire invalide :\n{errors}",
+    "unknownBudget": "⚠️ Budget « {budget} » inconnu. Budgets actifs : {names}",
+    "unknownCategory": "⚠️ Catégorie « {category} » inconnue. Catégories : {names}",
+    "missingGroup": "⚠️ Groupe de règles « {title} » introuvable dans Firefly"
+  },
+  "resolution": {
+    "rule": "Règle « {name} »{budget}{category}",
+    "budget": " · Budget : {budget}",
+    "category": " · Catégorie : {category}"
+  },
+  "summary": {
+    "created": "créée",
+    "existing": "déjà existante",
+    "category": " (catégorie {category})",
+    "labels": "✅ Règle de renommage « {name} »{category} {state} et appliquée.",
+    "budget": "✅ Règle de budget « {budget} » {state} et appliquée.",
+    "alreadyHandled": "L’alerte avait déjà été traitée.",
+    "appliedDays": "Appliquées aux {days} derniers jours."
+  }
+}

@@ -3,29 +3,30 @@ import Check from '#features/check'
 import TransactionAlerts from '#features/transaction_alerts'
 import type { ComponentHandler, SlashCommand } from '#discord/types'
 import { Colors } from '#types/messages'
+import { translator } from '#lib/i18n'
 
 export const commands: SlashCommand[] = [
   {
     name: 'check',
-    description: 'Lance tout de suite un passage : transactions, budgets, abonnements',
     ephemeral: true,
     async handle() {
       const check = await app.container.make(Check)
       const summary = await check.run()
+      const tr = await translator()
       const lines = [
-        `Alertes transactions : **${summary.transactions}**`,
-        `Alertes budgets : **${summary.budgets}**`,
-        `Alertes abonnements : **${summary.bills}**`,
+        tr.t('check.transactions', { count: summary.transactions }),
+        tr.t('check.budgets', { count: summary.budgets }),
+        tr.t('check.bills', { count: summary.bills }),
       ]
       if (summary.failures.length) {
-        lines.push(`⚠️ En échec : ${summary.failures.join(', ')} (détail dans #firefly-logs)`)
+        lines.push(tr.t('check.failures', { steps: summary.failures.join(', ') }))
       }
       return {
         type: 'reply',
         message: {
           embeds: [
             {
-              title: '🔎 Passage terminé',
+              title: tr.t('check.title'),
               description: lines.join('\n'),
               color: summary.failures.length ? Colors.warning : Colors.success,
             },

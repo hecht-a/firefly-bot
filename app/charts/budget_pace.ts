@@ -1,5 +1,6 @@
 import type { ChartConfiguration } from 'chart.js'
-import { ChartTheme, euroTick, ratioColor } from '#charts/theme'
+import { ChartTheme, ratioColor } from '#charts/theme'
+import type { Translator } from '#lib/i18n'
 import { monthPeriod } from '#lib/period'
 
 export interface DatedAmount {
@@ -36,7 +37,9 @@ export function budgetPaceChartConfig(input: {
   month: string
   limit: number
   cumulative: number[]
+  tr: Translator
 }): ChartConfiguration<'line'> {
+  const { tr } = input
   const days = Number(monthPeriod(input.month).end.slice(8, 10))
   const labels = Array.from({ length: days }, (_, i) => String(i + 1))
   const spent = input.cumulative.at(-1) ?? 0
@@ -48,7 +51,7 @@ export function budgetPaceChartConfig(input: {
       labels,
       datasets: [
         {
-          label: 'Dépensé',
+          label: tr.t('charts.spent'),
           data: input.cumulative,
           borderColor: color,
           backgroundColor: `${color}33`,
@@ -58,7 +61,7 @@ export function budgetPaceChartConfig(input: {
           stepped: true,
         },
         {
-          label: 'Rythme régulier',
+          label: tr.t('charts.steadyPace'),
           data: labels.map((_, i) => Math.round(((input.limit * (i + 1)) / days) * 100) / 100),
           borderColor: ChartTheme.muted,
           borderDash: [6, 6],
@@ -66,7 +69,7 @@ export function budgetPaceChartConfig(input: {
           pointRadius: 0,
         },
         {
-          label: 'Limite',
+          label: tr.t('charts.limit'),
           data: labels.map(() => input.limit),
           borderColor: ChartTheme.danger,
           borderDash: [2, 4],
@@ -79,7 +82,11 @@ export function budgetPaceChartConfig(input: {
       plugins: { legend: { position: 'bottom', labels: { boxWidth: 18 } } },
       scales: {
         x: { grid: { display: false }, ticks: { maxTicksLimit: 16 } },
-        y: { min: 0, ticks: { callback: (v) => euroTick(v) }, grid: { color: ChartTheme.grid } },
+        y: {
+          min: 0,
+          ticks: { callback: (v) => tr.moneyTick(v) },
+          grid: { color: ChartTheme.grid },
+        },
       },
     },
   }

@@ -1,5 +1,6 @@
 import type { ChartConfiguration, Plugin } from 'chart.js'
-import { ChartTheme, euroTick, shortMonth } from '#charts/theme'
+import { ChartTheme } from '#charts/theme'
+import type { Translator } from '#lib/i18n'
 import type { BudgetLine } from '#features/monthly_report'
 
 /** Au-delà, les plus petits budgets sont regroupés dans « Autres ». */
@@ -16,7 +17,7 @@ export interface TrendPoint {
 /**
  * Total au centre du donut.
  */
-function centerTotal(total: number): Plugin<'doughnut'> {
+function centerTotal(total: number, tr: Translator): Plugin<'doughnut'> {
   return {
     id: 'centerTotal',
     afterDatasetsDraw(chart) {
@@ -28,10 +29,10 @@ function centerTotal(total: number): Plugin<'doughnut'> {
       ctx.textAlign = 'center'
       ctx.fillStyle = ChartTheme.muted
       ctx.font = `500 15px ${ChartTheme.font}`
-      ctx.fillText('Dépenses', arc.x, arc.y - 16)
+      ctx.fillText(tr.t('charts.expenses'), arc.x, arc.y - 16)
       ctx.fillStyle = ChartTheme.text
       ctx.font = `700 26px ${ChartTheme.font}`
-      ctx.fillText(euroTick(total), arc.x, arc.y + 16)
+      ctx.fillText(tr.moneyTick(total), arc.x, arc.y + 16)
       ctx.restore()
     },
   }
@@ -40,19 +41,22 @@ function centerTotal(total: number): Plugin<'doughnut'> {
 /**
  * Répartition des dépenses du mois par budget (donut).
  */
-export function expensesDonutConfig(budgets: BudgetLine[]): ChartConfiguration<'doughnut'> | null {
+export function expensesDonutConfig(
+  budgets: BudgetLine[],
+  tr: Translator
+): ChartConfiguration<'doughnut'> | null {
   const positive = budgets.filter((b) => b.amount > 0).sort((a, b) => b.amount - a.amount)
   if (positive.length === 0) return null
 
   const head = positive.slice(0, DONUT_SLICES)
   const rest = positive.slice(DONUT_SLICES).reduce((sum, b) => sum + b.amount, 0)
-  const slices = rest > 0 ? [...head, { name: 'Autres', amount: rest }] : head
+  const slices = rest > 0 ? [...head, { name: tr.t('charts.others'), amount: rest }] : head
   const total = slices.reduce((sum, s) => sum + s.amount, 0)
 
   return {
     type: 'doughnut',
     data: {
-      labels: slices.map((s) => `${s.name} · ${euroTick(s.amount)}`),
+      labels: slices.map((s) => `${s.name} · ${tr.moneyTick(s.amount)}`),
       datasets: [
         {
           data: slices.map((s) => Math.round(s.amount * 100) / 100),
@@ -68,23 +72,23 @@ export function expensesDonutConfig(budgets: BudgetLine[]): ChartConfiguration<'
         legend: { position: 'right', labels: { boxWidth: 16, padding: 14 } },
       },
     },
-    plugins: [centerTotal(total)],
+    plugins: [centerTotal(total, tr)],
   }
 }
 
 /**
  * Revenus et dépenses (barres) et épargne nette (ligne) sur plusieurs mois.
  */
-export function trendChartConfig(points: TrendPoint[]): ChartConfiguration | null {
+export function trendChartConfig(points: TrendPoint[], tr: Translator): ChartConfiguration | null {
   if (points.length === 0) return null
   return {
     type: 'bar',
     data: {
-      labels: points.map((p) => shortMonth(p.month)),
+      labels: points.map((p) => tr.shortMonth(p.month)),
       datasets: [
         {
           type: 'bar',
-          label: 'Revenus',
+          label: tr.t('charts.income'),
           data: points.map((p) => p.income),
           backgroundColor: ChartTheme.income,
           borderRadius: 4,
@@ -92,7 +96,7 @@ export function trendChartConfig(points: TrendPoint[]): ChartConfiguration | nul
         },
         {
           type: 'bar',
-          label: 'Dépenses',
+          label: tr.t('charts.expenses'),
           data: points.map((p) => p.expenses),
           backgroundColor: ChartTheme.expense,
           borderRadius: 4,
@@ -100,7 +104,7 @@ export function trendChartConfig(points: TrendPoint[]): ChartConfiguration | nul
         },
         {
           type: 'line',
-          label: 'Épargne nette',
+          label: tr.t('charts.netSavings'),
           data: points.map((p) => p.savings),
           borderColor: ChartTheme.savings,
           backgroundColor: ChartTheme.savings,
@@ -115,7 +119,7 @@ export function trendChartConfig(points: TrendPoint[]): ChartConfiguration | nul
       plugins: { legend: { position: 'bottom', labels: { boxWidth: 18 } } },
       scales: {
         x: { grid: { display: false } },
-        y: { ticks: { callback: (v) => euroTick(v) }, grid: { color: ChartTheme.grid } },
+        y: { ticks: { callback: (v) => tr.moneyTick(v) }, grid: { color: ChartTheme.grid } },
       },
     },
   }

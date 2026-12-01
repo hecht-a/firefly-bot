@@ -36,6 +36,6 @@ export default class AnalyzeTransactionJob extends Job<Payload> {
 
   async failed(error: Error) {
     // Le passage horaire rattrapera la transaction.
-    await this.reporter.report(`Analyse du journal ${this.payload.journalId}`, error)
+    await this.reporter.report('analyzeJournal', error, { journalId: this.payload.journalId })
   }
 }

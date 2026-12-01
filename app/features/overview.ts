@@ -1,7 +1,8 @@
 import { inject } from '@adonisjs/core'
 import { FireflyClient } from '#services/firefly_client'
 import { BudgetStatusService } from '#services/budget_status'
-import { formatEuro, formatMonth, formatPercent, progressBar } from '#lib/format'
+import { progressBar } from '#lib/format'
+import { translator, type Translator } from '#lib/i18n'
 import { currentMonth, monthPeriod, today } from '#lib/period'
 import { chartAttachment } from '#charts/renderer'
 import { budgetsChartConfig, budgetsChartHeight } from '#charts/budgets'
@@ -28,6 +29,7 @@ export default class Overview {
       this.firefly.listAccounts('asset'),
       this.firefly.listAccounts('liabilities'),
     ])
+    const tr = await translator()
     const activeAssets = assets.filter((a) => a.attributes.active)
     const activeLiabilities = liabilities.filter((a) => a.attributes.active)
 
@@ -36,11 +38,11 @@ export default class Overview {
       a.attributes.include_net_worth !== false
 
     const assetLines = activeAssets.map(
-      (a) => `${a.attributes.name} : **${formatEuro(balance(a.attributes.current_balance))}**`
+      (a) => `${a.attributes.name} : **${tr.money(balance(a.attributes.current_balance))}**`
     )
     const liabilityLines = activeLiabilities.map(
       (a) =>
-        `${a.attributes.name} : **${formatEuro(-Math.abs(balance(a.attributes.current_balance)))}**`
+        `${a.attributes.name} : **${tr.money(-Math.abs(balance(a.attributes.current_balance)))}**`
     )
 
     const totalAssets = activeAssets
@@ -54,24 +56,33 @@ export default class Overview {
       new Set(liabilities.map((a) => a.attributes.name)),
       new Set(
         [...assets, ...liabilities].filter((a) => !inNetWorth(a)).map((a) => a.attributes.name)
-      )
+      ),
+      tr
     )
 
     return {
       files: chart ? [chart] : undefined,
       embeds: [
         {
-          title: '🏦 Soldes',
+          title: tr.t('overview.balances.title'),
           image: chart?.name,
           color: Colors.info,
           fields: [
-            { name: 'Comptes', value: assetLines.join('\n') || 'Aucun compte' },
+            {
+              name: tr.t('overview.balances.accounts'),
+              value: assetLines.join('\n') || tr.t('overview.balances.noAccount'),
+            },
             ...(liabilityLines.length
-              ? [{ name: 'Passifs', value: liabilityLines.join('\n') }]
+              ? [{ name: tr.t('overview.balances.liabilities'), value: liabilityLines.join('\n') }]
               : []),
-            { name: 'Patrimoine net', value: `**${formatEuro(totalAssets - totalLiabilities)}**` },
+            {
+              name: tr.t('overview.balances.netWorth'),
+              value: `**${tr.money(totalAssets - totalLiabilities)}**`,
+            },
           ],
-          footer: chart ? `Patrimoine net sur ${NET_WORTH_MONTHS} mois` : undefined,
+          footer: chart
+            ? tr.t('overview.balances.chartFooter', { months: NET_WORTH_MONTHS })
+            : undefined,
           timestamp: new Date().toISOString(),
         },
       ],
@@ -84,7 +95,8 @@ export default class Overview {
    */
   private async netWorthChart(
     liabilities: Set<string>,
-    excluded: Set<string>
+    excluded: Set<string>,
+    tr: Translator
   ): Promise<FileAttachment | null> {
     try {
       // 1er jour du mois, il y a NET_WORTH_MONTHS - 1 mois (mois en cours inclus).
@@ -92,7 +104,7 @@ export default class Overview {
       const start = new Date(Date.UTC(year, month - NET_WORTH_MONTHS, 1)).toISOString().slice(0, 10)
       const sets = await this.firefly.accountBalanceHistory({ start, end: today(), period: '1M' })
       const series = netWorthSeries(sets, liabilities, excluded)
-      return chartAttachment(NET_WORTH_CHART, netWorthChartConfig(series))
+      return chartAttachment(NET_WORTH_CHART, netWorthChartConfig(series, tr))
     } catch {
       return null
     }
@@ -104,24 +116,26 @@ export default class Overview {
     if (month === currentMonth()) period.end = today()
     const computed = await this.budgetStatus.compute(period)
     const statuses = computed.sort((a, b) => b.ratio - a.ratio)
+    const tr = await translator()
 
-    const chart = await chartAttachment(BUDGETS_CHART, budgetsChartConfig(statuses), {
+    const chart = await chartAttachment(BUDGETS_CHART, budgetsChartConfig(statuses, tr), {
       height: budgetsChartHeight(statuses),
     })
 
     // Le texte reste complet ; le graphique s'ajoute en dessous.
     const lines = statuses.map((s) => {
-      if (s.limit <= 0) return `**${s.name}** · ${formatEuro(s.spent)} (sans limite)`
+      if (s.limit <= 0)
+        return tr.t('budgets.overview.noLimit', { name: s.name, spent: tr.money(s.spent) })
       const icon = s.ratio >= 1 ? '🔴' : s.ratio >= 0.8 ? '🟠' : '🟢'
-      return `${icon} **${s.name}** · ${formatEuro(s.spent)} / ${formatEuro(s.limit)}\n\`${progressBar(s.ratio)}\` ${formatPercent(s.ratio)}`
+      return `${icon} **${s.name}** · ${tr.money(s.spent)} / ${tr.money(s.limit)}\n\`${progressBar(s.ratio)}\` ${tr.percent(s.ratio)}`
     })
 
     return {
       files: chart ? [chart] : undefined,
       embeds: [
         {
-          title: `📊 Budgets — ${formatMonth(month)}`,
-          description: lines.join('\n') || 'Aucun budget actif.',
+          title: tr.t('budgets.overview.title', { month: tr.month(month) }),
+          description: lines.join('\n') || tr.t('budgets.overview.empty'),
           color: Colors.info,
           image: chart?.name,
           timestamp: new Date().toISOString(),

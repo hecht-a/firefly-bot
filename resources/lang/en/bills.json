@@ -1,0 +1,15 @@
+{
+  "priceChanged": {
+    "title": "{icon} Price changed: {name}",
+    "paid": "Paid",
+    "expected": "Expected",
+    "date": "Date",
+    "footer": "Update the bill amount in Firefly if the new price is expected."
+  },
+  "missing": {
+    "title": "⏰ Unpaid bill: {name}",
+    "description": "Expected on **{date}** ({days, plural, one {# day} other {# days}} late), no linked payment found.",
+    "expectedAmount": "Expected amount",
+    "footer": "Payment arrived but not linked? Check the bill rule in Firefly."
+  }
+}

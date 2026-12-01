@@ -1,0 +1,12 @@
+{
+  "expired": {
+    "title": "🔴 Bank consent expired",
+    "description": "The consent expired on **{date}**: the nightly import no longer fetches anything."
+  },
+  "expiring": {
+    "title": "🟠 Bank consent: expires in {days, plural, one {# day} other {# days}}",
+    "description": "The consent expires on **{date}**."
+  },
+  "renewTitle": "To renew it",
+  "renewSteps": "1. Open the Firefly Data Importer.\n2. Reconnect to your bank and approve the consent in your banking app.\n3. Update the import configuration if the session identifier changes.\n4. Save the new expiry date with `/config consent`."
+}

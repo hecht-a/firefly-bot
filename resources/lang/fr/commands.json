@@ -1,0 +1,158 @@
+{
+  "solde": {
+    "name": "solde",
+    "description": "Solde de chaque compte et patrimoine net"
+  },
+  "budgets": {
+    "name": "budgets",
+    "description": "État des budgets du mois en cours"
+  },
+  "rapport": {
+    "name": "rapport",
+    "description": "Rapport mensuel (revenus, dépenses, épargne, budgets)",
+    "options": {
+      "mois": {
+        "name": "mois",
+        "description": "Mois au format AAAA-MM (défaut : mois en cours)"
+      }
+    }
+  },
+  "trier": {
+    "name": "trier",
+    "description": "Lance le tri hebdomadaire maintenant"
+  },
+  "check": {
+    "name": "check",
+    "description": "Lance tout de suite un passage : transactions, budgets, abonnements"
+  },
+  "depense": {
+    "name": "depense",
+    "description": "Crée un retrait manuel depuis le compte courant (paiement en espèces)",
+    "options": {
+      "montant": { "name": "montant", "description": "Montant en euros" },
+      "description": { "name": "description", "description": "Commerçant ou description" },
+      "budget": { "name": "budget", "description": "Budget à affecter" }
+    }
+  },
+  "import": {
+    "name": "import",
+    "description": "Lance l’import bancaire tout de suite (limité à 2 par jour)"
+  },
+  "config": {
+    "name": "config",
+    "description": "Réglages du bot (admins)",
+    "options": {
+      "salon": { "name": "salon", "description": "Salon" },
+      "role": { "name": "role", "description": "Rôle (vide = admins seulement)" },
+      "montant": { "name": "montant", "description": "Montant en euros" },
+      "langue": {
+        "name": "langue",
+        "description": "Langue",
+        "choices": { "fr": "Français", "en": "English" }
+      },
+      "devise": { "name": "devise", "description": "Code ISO à 3 lettres (EUR)" },
+      "action": {
+        "name": "action",
+        "description": "Action",
+        "choices": {
+          "ajouter": "ajouter",
+          "retirer": "retirer",
+          "vider": "vider",
+          "reinitialiser": "reinitialiser"
+        }
+      },
+      "compte": { "name": "compte", "description": "Compte d’actif Firefly" },
+      "date": { "name": "date", "description": "Date AAAA-MM-JJ" },
+      "aucun": { "name": "aucun", "description": "Désactiver le rappel" },
+      "nom": { "name": "nom", "description": "Nom du groupe dans Firefly" },
+      "tache": {
+        "name": "tache",
+        "description": "Tâche",
+        "choices": {
+          "check": "Vérification des opérations",
+          "triage": "Tri hebdomadaire",
+          "monthlyReport": "Rapport mensuel",
+          "consentReminder": "Rappel du consentement"
+        }
+      },
+      "cron": { "name": "cron", "description": "Cron à 5 champs, ex. « 12 10 * * 0 » = dimanche 10:12" },
+      "prefixe": { "name": "prefixe", "description": "Début de libellé, ex. « PAIEMENT PAR CARTE »" }
+    },
+    "subcommands": {
+      "voir": { "name": "voir", "description": "Affiche tous les réglages" },
+      "salon": {
+        "name": "salon",
+        "description": "Salon d’un type de message",
+        "options": {
+          "type": {
+            "name": "type",
+            "description": "Type de message",
+            "choices": { "finances": "Finances", "reports": "Rapports", "logs": "Logs" }
+          }
+        }
+      },
+      "role": { "name": "role", "description": "Rôle autorisé à agir (budgets, règles, /depense)" },
+      "seuil": { "name": "seuil", "description": "Seuil des grosses dépenses" },
+      "langue": { "name": "langue", "description": "Langue du bot" },
+      "devise": { "name": "devise", "description": "Devise d’affichage" },
+      "epargne": { "name": "epargne", "description": "Comptes d’épargne du rapport mensuel" },
+      "compte-courant": { "name": "compte-courant", "description": "Compte débité par /depense" },
+      "consentement": { "name": "consentement", "description": "Date de fin du consentement bancaire" },
+      "groupes": {
+        "name": "groupes",
+        "description": "Groupes de règles Firefly utilisés par le bot",
+        "options": {
+          "type": {
+            "name": "type",
+            "description": "Groupe",
+            "choices": { "labels": "Libellés", "budgets": "Budgets", "categories": "Catégories" }
+          }
+        }
+      },
+      "horaire": { "name": "horaire", "description": "Horaire d’une tâche planifiée" },
+      "prefixes": { "name": "prefixes", "description": "Débuts des libellés bruts de la banque" }
+    }
+  },
+  "categorie": {
+    "name": "categorie",
+    "description": "Catégories et règles de classement (admins)",
+    "options": {
+      "nom": { "name": "nom", "description": "Catégorie" },
+      "budget": { "name": "budget", "description": "Budget Firefly (vide = aucun)" },
+      "revenu": { "name": "revenu", "description": "Catégorie de revenus" },
+      "actif": { "name": "actif", "description": "Catégorie de repli du budget" },
+      "type": {
+        "name": "type",
+        "description": "Type de correspondance",
+        "choices": { "commercant": "commercant", "source": "source", "abonnement": "abonnement" }
+      },
+      "valeur": { "name": "valeur", "description": "Valeur rattachée" },
+      "simulation": { "name": "simulation", "description": "Affiche le plan sans rien modifier" },
+      "historique": { "name": "historique", "description": "Reclasse aussi les N derniers mois (1 à 24)" }
+    },
+    "subcommands": {
+      "liste": { "name": "liste", "description": "Toutes les catégories, par budget" },
+      "voir": { "name": "voir", "description": "Détail d’une catégorie" },
+      "ajouter": {
+        "name": "ajouter",
+        "description": "Ajoute une catégorie",
+        "options": {
+          "nom": { "name": "nom", "description": "Nom de la catégorie" }
+        }
+      },
+      "supprimer": { "name": "supprimer", "description": "Supprime une catégorie (la catégorie Firefly est conservée)" },
+      "budget": { "name": "budget", "description": "Budget associé à une catégorie" },
+      "repli": { "name": "repli", "description": "Catégorie par défaut de son budget" },
+      "rattacher": {
+        "name": "rattacher",
+        "description": "Rattache un commerçant, une source ou un abonnement",
+        "options": {
+          "valeur": { "name": "valeur", "description": "Compte ou abonnement Firefly (préfixé par son type)" }
+        }
+      },
+      "detacher": { "name": "detacher", "description": "Détache un commerçant, une source ou un abonnement" },
+      "sync": { "name": "sync", "description": "Applique les catégories dans Firefly" },
+      "suggestions": { "name": "suggestions", "description": "Commerçants, sources et abonnements à classer" }
+    }
+  }
+}

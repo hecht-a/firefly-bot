@@ -1,5 +1,6 @@
 /**
- * Formatage français partagé par tous les messages du bot.
+ * Formatage français fixe (commandes Ace, compatibilité). Les messages
+ * Discord passent par les formateurs localisés de `#lib/i18n`.
  */
 
 const euroFormatter = new Intl.NumberFormat('fr-FR', {

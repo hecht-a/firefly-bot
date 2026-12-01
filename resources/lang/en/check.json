@@ -1,0 +1,12 @@
+{
+  "title": "🔎 Check complete",
+  "transactions": "Transaction alerts: **{count}**",
+  "budgets": "Budget alerts: **{count}**",
+  "bills": "Bill alerts: **{count}**",
+  "failures": "⚠️ Failed: {steps} (details in #firefly-logs)",
+  "steps": {
+    "transactions": "New transactions",
+    "budgets": "Budget alerts",
+    "bills": "Bill alerts"
+  }
+}

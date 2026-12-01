@@ -1,0 +1,49 @@
+{
+  "fields": {
+    "amount": "Montant",
+    "date": "Date",
+    "destination": "Destination",
+    "budget": "Budget actuel",
+    "noBudget": "Aucun",
+    "category": "Catégorie",
+    "noCategory": "Aucune",
+    "description": "Description"
+  },
+  "buttons": {
+    "view": "Voir dans Firefly",
+    "createRule": "Créer une règle",
+    "ignore": "Ignorer"
+  },
+  "select": {
+    "budget": "Choisir un budget",
+    "category": "Choisir une catégorie{part}",
+    "noCategory": "Sans catégorie",
+    "handled": "Traitée"
+  },
+  "reasons": {
+    "no_budget": "sans budget",
+    "raw_label": "libellé brut"
+  },
+  "pending": {
+    "toSort": "À trier : {reasons}.",
+    "categorySaved": "Catégorie enregistrée ; choisis un budget pour terminer."
+  },
+  "large": "Dépense supérieure au seuil de {threshold}.",
+  "resolved": "✅ {resolution} · par {user}",
+  "deleted": {
+    "title": "Transaction introuvable",
+    "description": "La transaction n’existe plus dans Firefly.\n{resolution} · par {user}"
+  },
+  "resolution": {
+    "budget": "Budget : {budget}",
+    "categoryAndBudget": "Catégorie : {category} · Budget : {budget}",
+    "categoryChanged": "Catégorie modifiée",
+    "ignored": "Ignorée"
+  },
+  "errors": {
+    "budgetGone": "❌ Ce budget n’existe plus dans Firefly.",
+    "categoryGone": "❌ Cette catégorie n’existe plus dans Firefly.",
+    "alreadyHandled": "Cette alerte a déjà été traitée.",
+    "transactionGone": "Transaction introuvable dans Firefly (supprimée ?)."
+  }
+}

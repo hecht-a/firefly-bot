@@ -53,22 +53,34 @@ export interface ComponentHandler {
   handle(ctx: ComponentContext): Promise<InteractionResult>
 }
 
+/*
+ * Descriptions, libellés des choix et noms anglais des commandes viennent de
+ * `resources/lang/<langue>/commands.json` (voir #discord/command_localization) :
+ * `commands.<commande>.description`, `….options.<option>.description`,
+ * `….subcommands.<sous-commande>.description`. Une `description` écrite ici
+ * ne sert que de repli si la clé française manque.
+ */
+
 export interface CommandOption {
+  /** Nom par défaut (français), celui reçu dans `CommandContext.options`. */
   name: string
-  description: string
+  description?: string
   /** `channel` et `role` renvoient l'identifiant ; `boolean` renvoie 'true' / 'false'. */
   type: 'string' | 'number' | 'integer' | 'boolean' | 'channel' | 'role'
   required?: boolean
   autocomplete?: boolean
   minValue?: number
   maxLength?: number
-  /** Valeurs proposées (25 max) ; incompatible avec `autocomplete`. */
+  /**
+   * Valeurs proposées (25 max) ; incompatible avec `autocomplete`. Le libellé
+   * traduit est `….options.<option>.choices.<valeur>`, `name` sinon.
+   */
   choices?: { name: string; value: string }[]
 }
 
 export interface SubcommandDefinition {
   name: string
-  description: string
+  description?: string
   options?: CommandOption[]
 }
 
@@ -86,7 +98,7 @@ export interface AutocompleteChoice {
 
 export interface SlashCommand {
   name: string
-  description: string
+  description?: string
   options?: CommandOption[]
   /** Sous-commandes (exclusif avec `options`). */
   subcommands?: SubcommandDefinition[]

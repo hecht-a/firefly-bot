@@ -1,4 +1,4 @@
-import { formatDate, formatEuro } from '#lib/format'
+import type { Translator } from '#lib/i18n'
 import { searchUrl, transactionUrl } from '#config/bot'
 import { Colors, type OutgoingMessage } from '#types/messages'
 
@@ -9,10 +9,10 @@ export interface BillInfo {
   amountMax: number
 }
 
-function expectedRange(bill: BillInfo): string {
+function expectedRange(bill: BillInfo, tr: Translator): string {
   return bill.amountMin === bill.amountMax
-    ? formatEuro(bill.amountMin)
-    : `${formatEuro(bill.amountMin)} – ${formatEuro(bill.amountMax)}`
+    ? tr.money(bill.amountMin)
+    : `${tr.money(bill.amountMin)} – ${tr.money(bill.amountMax)}`
 }
 
 /**
@@ -20,23 +20,31 @@ function expectedRange(bill: BillInfo): string {
  */
 export function billPriceChangedMessage(
   bill: BillInfo,
-  payment: { amount: number; date: string; groupId: string }
+  payment: { amount: number; date: string; groupId: string },
+  tr: Translator
 ): OutgoingMessage {
   const higher = payment.amount > bill.amountMax
   return {
     channel: 'finances',
     embeds: [
       {
-        title: `${higher ? '📈' : '📉'} Prix changé : ${bill.name}`,
+        title: tr.t('bills.priceChanged.title', { icon: higher ? '📈' : '📉', name: bill.name }),
         url: transactionUrl(payment.groupId),
         color: Colors.warning,
         fields: [
-          { name: 'Payé', value: `**${formatEuro(payment.amount)}**`, inline: true },
-          { name: 'Attendu', value: expectedRange(bill), inline: true },
-          { name: 'Date', value: formatDate(payment.date), inline: true },
+          {
+            name: tr.t('bills.priceChanged.paid'),
+            value: `**${tr.money(payment.amount)}**`,
+            inline: true,
+          },
+          {
+            name: tr.t('bills.priceChanged.expected'),
+            value: expectedRange(bill, tr),
+            inline: true,
+          },
+          { name: tr.t('bills.priceChanged.date'), value: tr.date(payment.date), inline: true },
         ],
-        footer:
-          'Mets à jour le montant de l’abonnement dans Firefly si le nouveau prix est normal.',
+        footer: tr.t('bills.priceChanged.footer'),
         timestamp: new Date().toISOString(),
       },
     ],
@@ -49,18 +57,28 @@ export function billPriceChangedMessage(
 export function billMissingMessage(
   bill: BillInfo,
   expectedDate: string,
-  daysLate: number
+  daysLate: number,
+  tr: Translator
 ): OutgoingMessage {
   return {
     channel: 'finances',
     embeds: [
       {
-        title: `⏰ Abonnement non payé : ${bill.name}`,
-        description: `Attendu le **${formatDate(expectedDate)}** (${daysLate} jours de retard), aucun paiement lié trouvé.`,
+        title: tr.t('bills.missing.title', { name: bill.name }),
+        description: tr.t('bills.missing.description', {
+          date: tr.date(expectedDate),
+          days: daysLate,
+        }),
         url: searchUrl(`bill_is:"${bill.name}"`),
         color: Colors.warning,
-        fields: [{ name: 'Montant attendu', value: expectedRange(bill), inline: true }],
-        footer: 'Paiement arrivé sans être lié ? Vérifie la règle de l’abonnement dans Firefly.',
+        fields: [
+          {
+            name: tr.t('bills.missing.expectedAmount'),
+            value: expectedRange(bill, tr),
+            inline: true,
+          },
+        ],
+        footer: tr.t('bills.missing.footer'),
         timestamp: new Date().toISOString(),
       },
     ],

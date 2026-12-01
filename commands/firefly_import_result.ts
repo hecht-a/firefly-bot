@@ -3,6 +3,7 @@ import type { CommandOptions } from '@adonisjs/core/types/ace'
 import ImportResult from '#features/import_result'
 import Check from '#features/check'
 import { Notifier } from '#discord/notifier'
+import { translator } from '#lib/i18n'
 
 /**
  * Appelée par `firefly-import.sh` (cron hôte) après l'import du soir.
@@ -29,13 +30,16 @@ export default class FireflyImportResult extends BaseCommand {
     const errors = process.stdin.isTTY ? '' : await readStdin()
     const importResult = await this.app.container.make(ImportResult)
     const notifier = await this.app.container.make(Notifier)
-    const message = importResult.build({
-      created: this.created,
-      duplicates: this.duplicates,
-      exitCode: this.importerExitCode,
-      done: this.done,
-      errors: errors.trim(),
-    })
+    const message = importResult.build(
+      {
+        created: this.created,
+        duplicates: this.duplicates,
+        exitCode: this.importerExitCode,
+        done: this.done,
+        errors: errors.trim(),
+      },
+      await translator()
+    )
     if (message) await notifier.send(message)
 
     const check = await this.app.container.make(Check)

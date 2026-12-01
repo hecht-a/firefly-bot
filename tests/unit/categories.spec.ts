@@ -16,6 +16,10 @@ import { labelsRule } from '#features/rules'
 import { computeReport } from '#features/monthly_report'
 import { FireflyClient } from '#services/firefly_client'
 import type { Transaction } from '#types/firefly'
+import { createTranslator } from '#lib/i18n'
+
+/** Messages en français (langue par défaut), comme en production sans réglage. */
+const fr = () => createTranslator('fr')
 
 const config: CategoriesConfig = defineCategories({
   ruleGroup: 'Catégories',
@@ -227,23 +231,26 @@ test.group('Catégories / suggestions', () => {
 
 test.group('Catégories / rapport', () => {
   test('répartition par catégorie avec « sans catégorie » et évolution', ({ assert }) => {
-    const report = computeReport({
-      month: '2026-11',
-      income: [],
-      expenses: [],
-      previousExpenses: [],
-      budgets: [],
-      noBudget: [],
-      previousBudgets: [],
-      expenseAccounts: [],
-      savings: 0,
-      categories: [
-        { name: 'Alimentation', amount: 200 },
-        { name: 'Carburant', amount: 90 },
-      ],
-      noCategory: [{ name: '', amount: 40 }],
-      previousCategories: [{ name: 'Alimentation', amount: 160 }],
-    })
+    const report = computeReport(
+      {
+        month: '2026-11',
+        income: [],
+        expenses: [],
+        previousExpenses: [],
+        budgets: [],
+        noBudget: [],
+        previousBudgets: [],
+        expenseAccounts: [],
+        savings: 0,
+        categories: [
+          { name: 'Alimentation', amount: 200 },
+          { name: 'Carburant', amount: 90 },
+        ],
+        noCategory: [{ name: '', amount: 40 }],
+        previousCategories: [{ name: 'Alimentation', amount: 160 }],
+      },
+      fr()
+    )
     assert.deepEqual(report.categories, [
       { name: 'Alimentation', amount: 200, delta: ' (+25 %)' },
       { name: 'Carburant', amount: 90, delta: '' },

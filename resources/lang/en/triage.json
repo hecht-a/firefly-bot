@@ -1,0 +1,21 @@
+{
+  "clean": {
+    "title": "🧹 Firefly: nothing to sort",
+    "description": "Everything is clean over the last {days} days."
+  },
+  "title": "🧹 Firefly: {count, plural, one {# transaction} other {# transactions}} to sort",
+  "summary": {
+    "intro": "Over the last {days} days:",
+    "noBudget": "- **{count}** {count, plural, one {expense} other {expenses}} without a budget",
+    "raw": "- **{count}** raw bank {count, plural, one {label} other {labels}}",
+    "unknown": "- **{count}** without a destination/source account"
+  },
+  "noBudgetTitle": "**Without a budget (largest)**",
+  "merchantsTitle": "**Merchants without a rule**",
+  "merchantsHint": "→ ➕ button to create the rule (rename + budget)",
+  "links": {
+    "noBudget": "No budget",
+    "raw": "Raw labels"
+  },
+  "posted": "🧹 Sorting posted in {channel}."
+}

@@ -12,12 +12,18 @@ const MATCHER_FIELD: Record<MatcherType, 'merchants' | 'sources' | 'bills'> = {
   bill: 'bills',
 }
 
+/** Motifs de refus ; message traduit `categories.errors.<code>` (resources/lang). */
+export type CategoryErrorCode = 'exists' | 'noBudget' | 'notAttached' | 'notFound' | 'invalid'
+
 /**
- * Erreur métier sur les catégories, message destiné à l'utilisateur.
+ * Erreur métier sur les catégories, affichée par `/categorie`.
  */
 export class CategoryError extends Error {
-  constructor(message: string) {
-    super(message)
+  constructor(
+    readonly code: CategoryErrorCode,
+    readonly params: Record<string, string> = {}
+  ) {
+    super(`catégories : ${code} ${JSON.stringify(params)}`)
     this.name = 'CategoryError'
   }
 }
@@ -121,7 +127,10 @@ export class CategoryRepository {
     try {
       defineCategories({ ruleGroup: config.ruleGroup, categories })
     } catch (error) {
-      throw new CategoryError(error instanceof Error ? error.message : String(error))
+      // Détail technique (incohérence de la configuration), non traduit.
+      throw new CategoryError('invalid', {
+        details: error instanceof Error ? error.message : String(error),
+      })
     }
     await this.replaceAll(categories)
     return { ruleGroup: config.ruleGroup, categories }
@@ -134,7 +143,7 @@ export class CategoryRepository {
   async add(definition: CategoryDefinition): Promise<void> {
     await this.update((categories) => {
       if (find(categories, definition.name, false))
-        throw new CategoryError(`La catégorie « ${definition.name} » existe déjà.`)
+        throw new CategoryError('exists', { name: definition.name })
       categories.push({ merchants: [], sources: [], bills: [], ...definition })
     })
   }
@@ -158,8 +167,7 @@ export class CategoryRepository {
   async setFallback(name: string, fallback: boolean): Promise<void> {
     await this.update((categories) => {
       const category = find(categories, name)
-      if (fallback && !category.budget)
-        throw new CategoryError(`« ${category.name} » n’a pas de budget associé.`)
+      if (fallback && !category.budget) throw new CategoryError('noBudget', { name: category.name })
       if (fallback) {
         for (const other of categories) if (other.budget === category.budget) other.fallback = false
       }
@@ -197,7 +205,7 @@ export class CategoryRepository {
         category[field] = (category[field] ?? []).filter((v) => v.toLowerCase() !== wanted)
         if ((category[field]?.length ?? 0) < before) owner = category.name
       }
-      if (!owner) throw new CategoryError(`« ${value} » n’est rattaché à aucune catégorie.`)
+      if (!owner) throw new CategoryError('notAttached', { value })
     })
     return owner
   }
@@ -212,6 +220,6 @@ function find(
 function find(categories: CategoryDefinition[], name: string, required = true) {
   const wanted = name.trim().toLowerCase()
   const category = categories.find((c) => c.name.toLowerCase() === wanted)
-  if (!category && required) throw new CategoryError(`Catégorie « ${name} » introuvable.`)
+  if (!category && required) throw new CategoryError('notFound', { name })
   return category
 }

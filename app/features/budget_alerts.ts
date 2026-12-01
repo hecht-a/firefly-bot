@@ -8,6 +8,7 @@ import { currentMonth, monthPeriod, today, type Period } from '#lib/period'
 import { chartAttachment } from '#charts/renderer'
 import { budgetPaceChartConfig, cumulativeByDay } from '#charts/budget_pace'
 import type { FileAttachment } from '#types/messages'
+import { translator, type Translator } from '#lib/i18n'
 
 export type BudgetLevel = 80 | 100
 
@@ -45,6 +46,7 @@ export default class BudgetAlerts {
     const period: Period = { start: monthPeriod(month).start, end: today() }
     const statuses = await this.budgetStatus.compute(period)
 
+    const tr = await translator()
     let sent = 0
     for (const status of statuses) {
       const level = budgetLevel(status)
@@ -55,8 +57,8 @@ export default class BudgetAlerts {
       if (!(await BudgetAlert.record(status.id, month, level))) continue
 
       try {
-        const { top, chart } = await this.details(status, period, month)
-        await this.notifier.send(budgetAlertMessage(status, level, month, top, chart))
+        const { top, chart } = await this.details(status, period, month, tr)
+        await this.notifier.send(budgetAlertMessage(status, level, month, top, tr, chart))
         sent++
       } catch (error) {
         // Échec d'envoi : on libère le seuil pour que le prochain passage réessaie.
@@ -78,7 +80,8 @@ export default class BudgetAlerts {
   private async details(
     status: BudgetStatus,
     period: Period,
-    month: string
+    month: string,
+    tr: Translator
   ): Promise<{ top: TopExpense[]; chart: FileAttachment | null }> {
     const transactions = await this.firefly.listBudgetTransactions(status.id, {
       type: 'withdrawal',
@@ -96,6 +99,7 @@ export default class BudgetAlerts {
         month,
         limit: status.limit,
         cumulative: cumulativeByDay(expenses, month, period.end),
+        tr,
       })
     )
     return { top, chart }

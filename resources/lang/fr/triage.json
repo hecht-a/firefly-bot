@@ -1,0 +1,21 @@
+{
+  "clean": {
+    "title": "🧹 Firefly : rien à trier",
+    "description": "Tout est propre sur les {days} derniers jours."
+  },
+  "title": "🧹 Firefly : {count} transaction(s) à trier",
+  "summary": {
+    "intro": "Sur les {days} derniers jours :",
+    "noBudget": "- **{count}** dépense(s) sans budget",
+    "raw": "- **{count}** libellé(s) brut(s) de la banque",
+    "unknown": "- **{count}** sans compte de destination/source"
+  },
+  "noBudgetTitle": "**Sans budget (les plus grosses)**",
+  "merchantsTitle": "**Commerçants sans règle**",
+  "merchantsHint": "→ bouton ➕ pour créer la règle (renommage + budget)",
+  "links": {
+    "noBudget": "Sans budget",
+    "raw": "Libellés bruts"
+  },
+  "posted": "🧹 Tri posté dans {channel}."
+}

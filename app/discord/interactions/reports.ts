@@ -2,16 +2,15 @@ import app from '@adonisjs/core/services/app'
 import MonthlyReport from '#features/monthly_report'
 import { currentMonth, isValidMonth } from '#lib/period'
 import { Colors } from '#types/messages'
+import { translator } from '#lib/i18n'
 import type { ComponentHandler, SlashCommand } from '#discord/types'
 
 export const commands: SlashCommand[] = [
   {
     name: 'rapport',
-    description: 'Rapport mensuel (revenus, dépenses, épargne, budgets)',
     options: [
       {
         name: 'mois',
-        description: 'Mois au format AAAA-MM (défaut : mois en cours)',
         type: 'string',
         maxLength: 7,
       },
@@ -26,7 +25,7 @@ export const commands: SlashCommand[] = [
           message: {
             embeds: [
               {
-                description: '⚠️ Mois attendu au format `AAAA-MM`, par exemple `2026-10`.',
+                description: (await translator()).t('report.invalidMonth'),
                 color: Colors.warning,
               },
             ],

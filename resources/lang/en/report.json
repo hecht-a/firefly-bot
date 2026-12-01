@@ -1,0 +1,20 @@
+{
+  "title": "📊 Summary for {month}",
+  "income": "Income",
+  "expenses": "Expenses",
+  "netSavings": "Net savings",
+  "savingsRate": "({rate}% of income)",
+  "balance": "Balance for the month",
+  "byBudget": "By budget",
+  "noBudgetedExpense": "No budgeted expense.",
+  "topExpenses": "Top expenses",
+  "line": "- {name}: {amount}{suffix}",
+  "byCategory": "By category",
+  "otherCategories": "- {count} others: {amount}",
+  "trendTitle": "6-month trend",
+  "trendDescription": "Income and expenses (bars), net savings (line).",
+  "noBudget": "(no budget)",
+  "noCategory": "(no category)",
+  "unnamed": "(unnamed)",
+  "invalidMonth": "⚠️ Month expected as `YYYY-MM`, for example `2026-10`."
+}

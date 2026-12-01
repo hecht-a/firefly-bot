@@ -6,6 +6,7 @@ import { billMissingMessage, billPriceChangedMessage, type BillInfo } from '#emb
 import { addDays, currentMonth, daysBetween, monthPeriod, previousMonth, today } from '#lib/period'
 import type { Bill } from '#types/firefly'
 import type { OutgoingMessage } from '#types/messages'
+import { translator, type Translator } from '#lib/i18n'
 
 /** Délai de grâce avant de signaler un abonnement non payé. */
 export const MISSING_GRACE_DAYS = 3
@@ -79,6 +80,7 @@ export default class BillAlerts {
       end: monthPeriod(month).end,
     })
 
+    const tr = await translator()
     let sent = 0
     for (const resource of bills) {
       const bill = resource.attributes as BillWithPayments
@@ -91,7 +93,7 @@ export default class BillAlerts {
       }
       const paidDates = bill.paid_dates ?? []
 
-      sent += await this.checkPrices(info, paidDates, todayDate)
+      sent += await this.checkPrices(info, paidDates, todayDate, tr)
 
       for (const date of missingPayDates(
         bill.pay_dates ?? [],
@@ -99,7 +101,7 @@ export default class BillAlerts {
         todayDate,
         since
       )) {
-        const message = billMissingMessage(info, date, daysBetween(date, todayDate))
+        const message = billMissingMessage(info, date, daysBetween(date, todayDate), tr)
         if (await this.sendOnce(info.id, 'missing', date, message)) sent++
       }
     }
@@ -109,7 +111,8 @@ export default class BillAlerts {
   private async checkPrices(
     bill: BillInfo,
     paidDates: PaidDate[],
-    todayDate: string
+    todayDate: string,
+    tr: Translator
   ): Promise<number> {
     const since = addDays(todayDate, -PRICE_WINDOW_DAYS)
     let payments = paidDates
@@ -139,7 +142,7 @@ export default class BillAlerts {
     for (const payment of payments) {
       if (payment.amount === null || !isOutOfRange(payment.amount, bill.amountMin, bill.amountMax))
         continue
-      const message = billPriceChangedMessage(bill, { ...payment, amount: payment.amount })
+      const message = billPriceChangedMessage(bill, { ...payment, amount: payment.amount }, tr)
       if (await this.sendOnce(bill.id, 'price_changed', payment.journalId, message)) sent++
     }
     return sent

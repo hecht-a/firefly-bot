@@ -1,5 +1,6 @@
 import type { ChartConfiguration } from 'chart.js'
-import { ChartTheme, euroTick, shortMonth } from '#charts/theme'
+import { ChartTheme } from '#charts/theme'
+import type { Translator } from '#lib/i18n'
 import type { ChartDataSet } from '#types/firefly'
 
 export interface NetWorthPoint {
@@ -37,15 +38,18 @@ export function netWorthSeries(
 /**
  * `/solde` : évolution du patrimoine net.
  */
-export function netWorthChartConfig(points: NetWorthPoint[]): ChartConfiguration<'line'> | null {
+export function netWorthChartConfig(
+  points: NetWorthPoint[],
+  tr: Translator
+): ChartConfiguration<'line'> | null {
   if (points.length < 2) return null
   return {
     type: 'line',
     data: {
-      labels: points.map((p) => shortMonth(p.date)),
+      labels: points.map((p) => tr.shortMonth(p.date)),
       datasets: [
         {
-          label: 'Patrimoine net',
+          label: tr.t('charts.netWorth'),
           data: points.map((p) => p.value),
           borderColor: ChartTheme.line,
           backgroundColor: `${ChartTheme.line}33`,
@@ -62,7 +66,7 @@ export function netWorthChartConfig(points: NetWorthPoint[]): ChartConfiguration
       plugins: { legend: { display: false } },
       scales: {
         x: { grid: { display: false } },
-        y: { ticks: { callback: (v) => euroTick(v) }, grid: { color: ChartTheme.grid } },
+        y: { ticks: { callback: (v) => tr.moneyTick(v) }, grid: { color: ChartTheme.grid } },
       },
     },
   }

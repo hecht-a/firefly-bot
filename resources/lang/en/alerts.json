@@ -1,0 +1,49 @@
+{
+  "fields": {
+    "amount": "Amount",
+    "date": "Date",
+    "destination": "Destination",
+    "budget": "Current budget",
+    "noBudget": "None",
+    "category": "Category",
+    "noCategory": "None",
+    "description": "Description"
+  },
+  "buttons": {
+    "view": "View in Firefly",
+    "createRule": "Create a rule",
+    "ignore": "Ignore"
+  },
+  "select": {
+    "budget": "Choose a budget",
+    "category": "Choose a category{part}",
+    "noCategory": "No category",
+    "handled": "Handled"
+  },
+  "reasons": {
+    "no_budget": "no budget",
+    "raw_label": "raw label"
+  },
+  "pending": {
+    "toSort": "To sort: {reasons}.",
+    "categorySaved": "Category saved; choose a budget to finish."
+  },
+  "large": "Expense above the {threshold} threshold.",
+  "resolved": "✅ {resolution} · by {user}",
+  "deleted": {
+    "title": "Transaction not found",
+    "description": "The transaction no longer exists in Firefly.\n{resolution} · by {user}"
+  },
+  "resolution": {
+    "budget": "Budget: {budget}",
+    "categoryAndBudget": "Category: {category} · Budget: {budget}",
+    "categoryChanged": "Category changed",
+    "ignored": "Ignored"
+  },
+  "errors": {
+    "budgetGone": "❌ This budget no longer exists in Firefly.",
+    "categoryGone": "❌ This category no longer exists in Firefly.",
+    "alreadyHandled": "This alert has already been handled.",
+    "transactionGone": "Transaction not found in Firefly (deleted?)."
+  }
+}

@@ -3,11 +3,11 @@ import Triage from '#features/triage'
 import { Notifier } from '#discord/notifier'
 import type { ComponentHandler, SlashCommand } from '#discord/types'
 import { Colors } from '#types/messages'
+import { translator } from '#lib/i18n'
 
 export const commands: SlashCommand[] = [
   {
     name: 'trier',
-    description: 'Lance le tri hebdomadaire maintenant',
     ephemeral: true,
     async handle() {
       const triage = await app.container.make(Triage)
@@ -17,7 +17,12 @@ export const commands: SlashCommand[] = [
         type: 'reply',
         message: {
           embeds: [
-            { description: `🧹 Tri posté dans <#${sent.channelId}>.`, color: Colors.success },
+            {
+              description: (await translator()).t('triage.posted', {
+                channel: `<#${sent.channelId}>`,
+              }),
+              color: Colors.success,
+            },
           ],
         },
       }

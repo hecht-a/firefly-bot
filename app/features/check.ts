@@ -3,11 +3,13 @@ import TransactionAlerts from '#features/transaction_alerts'
 import BudgetAlerts from '#features/budget_alerts'
 import BillAlerts from '#features/bill_alerts'
 import { ErrorReporter } from '#services/error_reporter'
+import { translator } from '#lib/i18n'
 
 export interface CheckSummary {
   transactions: number
   budgets: number
   bills: number
+  /** Étapes en échec, libellés traduits. */
   failures: string[]
 }
 
@@ -28,18 +30,19 @@ export default class Check {
   async run(): Promise<CheckSummary> {
     const summary: CheckSummary = { transactions: 0, budgets: 0, bills: 0, failures: [] }
 
-    const steps: [keyof Omit<CheckSummary, 'failures'>, string, () => Promise<number>][] = [
-      ['transactions', 'Nouvelles transactions', () => this.transactions.runPass()],
-      ['budgets', 'Alertes de budget', () => this.budgets.run()],
-      ['bills', 'Alertes d’abonnements', () => this.bills.run()],
+    const steps: [keyof Omit<CheckSummary, 'failures'>, () => Promise<number>][] = [
+      ['transactions', () => this.transactions.runPass()],
+      ['budgets', () => this.budgets.run()],
+      ['bills', () => this.bills.run()],
     ]
 
-    for (const [key, label, step] of steps) {
+    for (const [key, step] of steps) {
       try {
         summary[key] = await step()
       } catch (error) {
+        const label = (await translator()).t(`check.steps.${key}`)
         summary.failures.push(label)
-        await this.reporter.report(`Passage : ${label}`, error)
+        await this.reporter.report('checkStep', error, { step: label })
       }
     }
     return summary

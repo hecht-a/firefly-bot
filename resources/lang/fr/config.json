@@ -1,0 +1,66 @@
+{
+  "savedTitle": "✅ Réglage enregistré",
+  "oldValue": "Ancienne valeur",
+  "newValue": "Nouvelle valeur",
+  "overviewTitle": "⚙️ Réglages du bot",
+  "none": "Aucun",
+  "adminsOnly": "Aucun (admins seulement)",
+  "noReminder": "Aucun rappel",
+  "unknownSubcommand": "Sous-commande inconnue.",
+  "accountNotFound": "Compte d’actif « {name} » introuvable dans Firefly.",
+  "accountRequired": "Indique un compte.",
+  "prefixRequired": "Indique un préfixe.",
+  "consentRequired": "Indique une date (AAAA-MM-JJ) ou `aucun: True` pour désactiver le rappel.",
+  "invalidCron": "Expression cron invalide : `{cron}`. 5 champs attendus (minute heure jour mois jour-de-semaine), ex. `12 10 * * 0`.",
+  "notInList": "« {value} » n’est pas dans la liste.",
+  "labels": {
+    "channels": "Salons",
+    "actorRoleId": "Rôle autorisé",
+    "alertThreshold": "Seuil des grosses dépenses",
+    "currency": "Devise",
+    "locale": "Langue",
+    "savingsAccounts": "Comptes d’épargne",
+    "checkingAccount": "Compte courant",
+    "consentExpires": "Fin du consentement bancaire",
+    "ruleGroups": "Groupes de règles",
+    "schedule": "Planning",
+    "bankRawPrefixes": "Préfixes des libellés bancaires"
+  },
+  "channels": {
+    "finances": "Finances",
+    "reports": "Rapports",
+    "logs": "Logs"
+  },
+  "ruleGroups": {
+    "labels": "Libellés",
+    "budgets": "Budgets",
+    "categories": "Catégories"
+  },
+  "tasks": {
+    "check": "Vérification des opérations",
+    "triage": "Tri hebdomadaire",
+    "monthlyReport": "Rapport mensuel",
+    "consentReminder": "Rappel du consentement"
+  },
+  "cron": {
+    "hourly": "toutes les heures à la minute {minute}",
+    "daily": "tous les jours à {time}",
+    "weekly": "chaque {day} à {time}",
+    "monthly": "le {day} de chaque mois à {time}",
+    "custom": "personnalisé"
+  },
+  "errors": {
+    "invalid": "{label} : {reason}",
+    "locale": "valeurs possibles : {values}",
+    "currency": "code ISO à 3 lettres attendu (EUR)",
+    "object": "objet attendu",
+    "snowflake": "identifiant Discord attendu",
+    "stringList": "liste de textes attendue",
+    "positiveAmount": "montant positif attendu",
+    "accountName": "nom de compte attendu",
+    "isoDate": "date AAAA-MM-JJ attendue",
+    "ruleGroups": "noms des groupes labels, budgets, categories attendus",
+    "cron": "expression cron à 5 champs attendue pour chaque tâche",
+    "unknown": "réglage inconnu"
+  }
+}

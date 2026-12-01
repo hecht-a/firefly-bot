@@ -22,6 +22,7 @@ import { FireflyCatalog } from '#services/firefly_catalog'
 import { FireflyClient } from '#services/firefly_client'
 import type { Transaction } from '#types/firefly'
 import { Colors, type InteractionResult, type Message } from '#types/messages'
+import { translator, type Translator } from '#lib/i18n'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -135,10 +136,11 @@ export default class TransactionAlerts {
     if (!(await this.markSeen(transaction, OUTCOMES[classification.kind]))) return false
     if (classification.kind === 'clean') return false
 
+    const tr = await translator()
     const message =
       classification.kind === 'review'
-        ? pendingAlert(transaction, await this.choices(), classification.reasons)
-        : largeExpenseAlert(transaction, alertThreshold)
+        ? pendingAlert(transaction, await this.choices(), classification.reasons, tr)
+        : largeExpenseAlert(transaction, alertThreshold, tr)
 
     let sent
     try {
@@ -176,9 +178,10 @@ export default class TransactionAlerts {
     userMention: string,
     tone: 'success' | 'neutral' = 'success'
   ): Promise<Message> {
+    const tr = await translator()
     const transaction = await this.firefly.getJournal(journalId)
-    if (!transaction) return deletedAlert(resolution, userMention)
-    return resolvedAlert(transaction, await this.choices(), resolution, userMention, tone)
+    if (!transaction) return deletedAlert(resolution, userMention, tr)
+    return resolvedAlert(transaction, await this.choices(), resolution, userMention, tone, tr)
   }
 
   /**
@@ -189,17 +192,18 @@ export default class TransactionAlerts {
     budgetId: string,
     user: InteractionUser
   ): Promise<InteractionResult> {
+    const tr = await translator()
     let budget = await this.catalog.budget(budgetId)
     if (!budget) {
       await this.catalog.invalidate()
       budget = await this.catalog.budget(budgetId)
     }
-    if (!budget) return ephemeral('❌ Ce budget n’existe plus dans Firefly.')
+    if (!budget) return ephemeral(tr.t('alerts.errors.budgetGone'))
 
     const alert = await AlertMessage.findBy('journal_id', journalId)
-    const resolution = `Budget : ${budget.name}`
+    const resolution = tr.t('alerts.resolution.budget', { budget: budget.name })
     if (!alert || !(await AlertMessage.claim(journalId, 'handled', user.id, resolution))) {
-      return ephemeral('Cette alerte a déjà été traitée.')
+      return ephemeral(tr.t('alerts.errors.alreadyHandled'))
     }
 
     try {
@@ -224,17 +228,18 @@ export default class TransactionAlerts {
     categoryId: string,
     user: InteractionUser
   ): Promise<InteractionResult> {
+    const tr = await translator()
     let category = await this.catalog.category(categoryId)
     if (!category) {
       await this.catalog.invalidate()
       category = await this.catalog.category(categoryId)
     }
-    if (!category) return ephemeral('❌ Cette catégorie n’existe plus dans Firefly.')
+    if (!category) return ephemeral(tr.t('alerts.errors.categoryGone'))
 
     const alert = await AlertMessage.findBy('journal_id', journalId)
-    if (!alert || alert.status !== 'pending') return ephemeral('Cette alerte a déjà été traitée.')
+    if (!alert || alert.status !== 'pending') return ephemeral(tr.t('alerts.errors.alreadyHandled'))
     const transaction = await this.firefly.getJournal(journalId)
-    if (!transaction) return ephemeral('Transaction introuvable dans Firefly (supprimée ?).')
+    if (!transaction) return ephemeral(tr.t('alerts.errors.transactionGone'))
 
     const budgetName = transaction.budget_id
       ? null
@@ -243,12 +248,15 @@ export default class TransactionAlerts {
 
     if (!budget) {
       await this.firefly.updateJournal(alert.groupId, journalId, { category_id: category.id })
-      return { type: 'update', message: await this.pendingMessage(journalId) }
+      return { type: 'update', message: await this.pendingMessage(journalId, tr) }
     }
 
-    const resolution = `Catégorie : ${category.name} · Budget : ${budget.name}`
+    const resolution = tr.t('alerts.resolution.categoryAndBudget', {
+      category: category.name,
+      budget: budget.name,
+    })
     if (!(await AlertMessage.claim(journalId, 'handled', user.id, resolution))) {
-      return ephemeral('Cette alerte a déjà été traitée.')
+      return ephemeral(tr.t('alerts.errors.alreadyHandled'))
     }
     try {
       await this.firefly.updateJournal(alert.groupId, journalId, {
@@ -268,13 +276,13 @@ export default class TransactionAlerts {
   /**
    * Alerte encore ouverte, relue depuis Firefly (après un choix de catégorie).
    */
-  private async pendingMessage(journalId: string): Promise<Message> {
+  private async pendingMessage(journalId: string, tr: Translator): Promise<Message> {
     const transaction = await this.firefly.getJournal(journalId)
-    if (!transaction) return deletedAlert('Catégorie modifiée', '—')
+    if (!transaction) return deletedAlert(tr.t('alerts.resolution.categoryChanged'), '—', tr)
     const { alertThreshold, bankRawPrefixes } = await this.settings.all()
     const classification = classify(transaction, alertThreshold, bankRawPrefixes)
     const reasons = classification.kind === 'review' ? classification.reasons : []
-    return pendingAlert(transaction, await this.choices(), reasons)
+    return pendingAlert(transaction, await this.choices(), reasons, tr)
   }
 
   /**
@@ -295,12 +303,14 @@ export default class TransactionAlerts {
    * Bouton Ignorer : alerte marquée traitée, rien ne change dans Firefly.
    */
   async ignore(journalId: string, user: InteractionUser): Promise<InteractionResult> {
-    if (!(await AlertMessage.claim(journalId, 'ignored', user.id, 'Ignorée'))) {
-      return ephemeral('Cette alerte a déjà été traitée.')
+    const tr = await translator()
+    const resolution = tr.t('alerts.resolution.ignored')
+    if (!(await AlertMessage.claim(journalId, 'ignored', user.id, resolution))) {
+      return ephemeral(tr.t('alerts.errors.alreadyHandled'))
     }
     return {
       type: 'update',
-      message: await this.resolvedMessage(journalId, 'Ignorée', user.mention, 'neutral'),
+      message: await this.resolvedMessage(journalId, resolution, user.mention, 'neutral'),
     }
   }
 

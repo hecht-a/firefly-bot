@@ -1,5 +1,6 @@
 /**
- * Analyse des libellés bruts du Crédit Agricole.
+ * Analyse des libellés bruts de la banque (préfixes par défaut : format Crédit Agricole ;
+ * configurables avec /config prefixes).
  *
  * Exemples :
  *  - `PAIEMENT PAR CARTE X3531 CARREFOUR CITY 12/10` → `CARREFOUR CITY`

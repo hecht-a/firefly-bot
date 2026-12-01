@@ -1,0 +1,20 @@
+{
+  "context": {
+    "webhookCheck": "Vérification du webhook Firefly",
+    "webhookRegistration": "Enregistrement du webhook Firefly",
+    "commandsRegistration": "Enregistrement des commandes slash",
+    "command": "Commande /{name}",
+    "interaction": "Interaction {kind} « {prefix} »",
+    "analyzeJournal": "Analyse du journal {journalId}",
+    "manualImport": "Import forcé",
+    "scheduledTask": "Tâche planifiée « {task} »",
+    "checkStep": "Passage : {step}"
+  },
+  "fireflyDown": {
+    "title": "🔌 Firefly injoignable",
+    "description": "{error}\nLe bot réessaie automatiquement ; prochain message au retour de Firefly."
+  },
+  "fireflyUp": {
+    "title": "✅ Firefly de nouveau joignable"
+  }
+}

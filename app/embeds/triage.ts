@@ -1,5 +1,6 @@
 import { searchUrl } from '#config/bot'
-import { clip, formatEuro } from '#lib/format'
+import { clip } from '#lib/format'
+import type { Translator } from '#lib/i18n'
 import { customId } from '#discord/types'
 import { keywordForId } from '#features/rules'
 import { Colors, type ActionButton, type ComponentRow, type OutgoingMessage } from '#types/messages'
@@ -31,7 +32,7 @@ const amountOf = (t: Transaction) => Math.abs(Number.parseFloat(t.amount) || 0)
 /**
  * Message du tri hebdomadaire (F4), même contenu que `firefly-notify.py triage`.
  */
-export function triageMessage(data: TriageData): OutgoingMessage {
+export function triageMessage(data: TriageData, tr: Translator): OutgoingMessage {
   const { days, since, noBudget, raw, unknown, suggestions } = data
 
   if (!noBudget.length && !raw.length && !suggestions.length) {
@@ -39,8 +40,8 @@ export function triageMessage(data: TriageData): OutgoingMessage {
       channel: 'finances',
       embeds: [
         {
-          title: '🧹 Firefly : rien à trier',
-          description: `Tout est propre sur les ${days} derniers jours.`,
+          title: tr.t('triage.clean.title'),
+          description: tr.t('triage.clean.description', { days }),
           color: Colors.success,
           timestamp: new Date().toISOString(),
         },
@@ -53,25 +54,23 @@ export function triageMessage(data: TriageData): OutgoingMessage {
   const merchants = suggestions.slice(0, MAX_MERCHANT_BUTTONS)
 
   const lines = [
-    `Sur les ${days} derniers jours :`,
-    `- **${noBudget.length}** dépense(s) sans budget`,
-    `- **${raw.length}** libellé(s) brut(s) de la banque`,
-    `- **${unknown.length}** sans compte de destination/source`,
+    tr.t('triage.summary.intro', { days }),
+    tr.t('triage.summary.noBudget', { count: noBudget.length }),
+    tr.t('triage.summary.raw', { count: raw.length }),
+    tr.t('triage.summary.unknown', { count: unknown.length }),
   ]
   if (noBudget.length) {
-    lines.push('', '**Sans budget (les plus grosses)**')
+    lines.push('', tr.t('triage.noBudgetTitle'))
     for (const t of [...noBudget]
       .sort((a, b) => amountOf(b) - amountOf(a))
       .slice(0, TOP_NO_BUDGET)) {
-      lines.push(
-        `- ${t.date.slice(0, 10)} · ${formatEuro(amountOf(t))} · ${clip(t.description, 45)}`
-      )
+      lines.push(`- ${t.date.slice(0, 10)} · ${tr.money(amountOf(t))} · ${clip(t.description, 45)}`)
     }
   }
   if (merchants.length) {
-    lines.push('', '**Commerçants sans règle**')
-    for (const m of merchants) lines.push(`- ${m.keyword} ×${m.count} (${formatEuro(m.total)})`)
-    lines.push('→ bouton ➕ pour créer la règle (renommage + budget)')
+    lines.push('', tr.t('triage.merchantsTitle'))
+    for (const m of merchants) lines.push(`- ${m.keyword} ×${m.count} (${tr.money(m.total)})`)
+    lines.push(tr.t('triage.merchantsHint'))
   }
 
   const rows: ComponentRow[] = []
@@ -90,14 +89,14 @@ export function triageMessage(data: TriageData): OutgoingMessage {
   if (noBudget.length) {
     links.push({
       kind: 'link',
-      label: 'Sans budget',
+      label: tr.t('triage.links.noBudget'),
       url: searchUrl(`has_no_budget:true type:withdrawal date_after:${since}`),
     })
   }
   if (raw.length) {
     links.push({
       kind: 'link',
-      label: 'Libellés bruts',
+      label: tr.t('triage.links.raw'),
       url: searchUrl(`description_starts:"PAIEMENT PAR CARTE" date_after:${since}`),
     })
   }
@@ -107,7 +106,7 @@ export function triageMessage(data: TriageData): OutgoingMessage {
     channel: 'finances',
     embeds: [
       {
-        title: `🧹 Firefly : ${todo} transaction(s) à trier`,
+        title: tr.t('triage.title', { count: todo }),
         description: lines.join('\n'),
         color: Colors.warning,
         timestamp: new Date().toISOString(),

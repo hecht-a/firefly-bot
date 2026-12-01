@@ -1,0 +1,78 @@
+{
+  "syncReminder": "Lance /categorie sync pour appliquer dans Firefly.",
+  "notAppliedYet": "Sans /categorie sync, les changements ne sont pas encore appliqués dans Firefly.",
+  "unknownSubcommand": "Sous-commande inconnue.",
+  "nameRequired": "Indique un nom de catégorie.",
+  "valueRequired": "Indique une valeur.",
+  "budgetNotFound": "Budget « {name} » introuvable dans Firefly (budgets actifs).",
+  "incomeWithBudget": "Une catégorie de revenus ne peut pas avoir de budget.",
+  "invalidHistory": "Historique : entre 1 et {max} mois.",
+  "none": "Aucun",
+  "yes": "Oui",
+  "no": "Non",
+  "listTitle": "🏷️ Catégories",
+  "listEmpty": "Aucune catégorie.",
+  "noBudget": "Sans budget",
+  "income": "Revenus",
+  "fallbackMark": "(repli)",
+  "counts": "{merchants} commerçant(s) · {sources} source(s) · {bills} abonnement(s)",
+  "kind": {
+    "expense": "Dépense",
+    "income": "Revenu"
+  },
+  "fields": {
+    "kind": "Type",
+    "budget": "Budget",
+    "fallback": "Repli du budget",
+    "merchants": "Commerçants",
+    "sources": "Sources de revenus",
+    "bills": "Abonnements"
+  },
+  "added": "✅ Catégorie « {name} » ajoutée",
+  "removed": "🗑️ Catégorie « {name} » supprimée",
+  "removedDetails": "La catégorie Firefly n’est pas supprimée ; ses règles seront retirées au prochain /categorie sync.",
+  "budgetSet": "✅ « {name} » rattachée au budget « {budget} »",
+  "budgetCleared": "✅ « {name} » sans budget",
+  "fallbackOn": "✅ « {name} » est la catégorie de repli de son budget",
+  "fallbackOff": "✅ « {name} » n’est plus une catégorie de repli",
+  "attached": "✅ « {value} » rattaché à « {name} »",
+  "movedFrom": "Retiré de « {previous} ».",
+  "detached": "✅ « {value} » détaché de « {owner} »",
+  "types": {
+    "merchant": "Commerçant",
+    "source": "Source",
+    "bill": "Abonnement"
+  },
+  "sync": {
+    "titleDryRun": "🧪 Simulation de synchronisation",
+    "title": "🔄 Catégories synchronisées",
+    "createCategories": "Catégories à créer",
+    "createGroup": "Groupe de règles",
+    "createGroupValue": "À créer",
+    "createRules": "Règles à créer",
+    "updateRules": "Règles à mettre à jour",
+    "deleteRules": "Règles à supprimer",
+    "unchangedRules": "Règles inchangées",
+    "dryRun": "Simulation : rien n’a été modifié dans Firefly.",
+    "done": "Synchronisé (historique non reclassé : ajoute `historique`).",
+    "doneWithHistory": "Synchronisé, historique reclassé du {start} au {end}.",
+    "empty": "(aucune)"
+  },
+  "suggestions": {
+    "title": "💡 À classer (12 derniers mois)",
+    "merchants": "__Commerçants sans catégorie ({count})__",
+    "sources": "__Sources de revenus sans catégorie ({count})__",
+    "bills": "__Abonnements non classés ({count})__",
+    "operations": "{count} op.",
+    "nothing": "Rien à classer.",
+    "more": "… et {count} autre(s)",
+    "hint": "Rattache-les avec /categorie rattacher."
+  },
+  "errors": {
+    "exists": "La catégorie « {name} » existe déjà.",
+    "noBudget": "« {name} » n’a pas de budget associé.",
+    "notAttached": "« {value} » n’est rattaché à aucune catégorie.",
+    "notFound": "Catégorie « {name} » introuvable.",
+    "invalid": "{details}"
+  }
+}

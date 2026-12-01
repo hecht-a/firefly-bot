@@ -1,0 +1,15 @@
+{
+  "alert": {
+    "title": "{icon} Budget {name}: {percent}",
+    "spent": "Spent",
+    "limit": "Limit",
+    "remaining": "Remaining",
+    "overspent": "Over budget",
+    "topExpenses": "Largest expenses this month"
+  },
+  "overview": {
+    "title": "📊 Budgets — {month}",
+    "noLimit": "**{name}** · {spent} (no limit)",
+    "empty": "No active budget."
+  }
+}

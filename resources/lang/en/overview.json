@@ -1,0 +1,10 @@
+{
+  "balances": {
+    "title": "🏦 Balances",
+    "accounts": "Accounts",
+    "noAccount": "No account",
+    "liabilities": "Liabilities",
+    "netWorth": "Net worth",
+    "chartFooter": "Net worth over {months} months"
+  }
+}

@@ -2,6 +2,10 @@ import { test } from '@japa/runner'
 import { Secret } from '@adonisjs/core/helpers'
 import { checkQuota, type QuotaEntry } from '#features/manual_import'
 import { ImporterClient, ImporterError, errorMessage } from '#services/importer_client'
+import { createTranslator } from '#lib/i18n'
+
+/** Messages en français (langue par défaut), comme en production sans réglage. */
+const fr = () => createTranslator('fr')
 
 const MIN = 60_000
 const limits = { maxPerDay: 2, minIntervalMinutes: 60, staleAfterMinutes: 30 }
@@ -18,27 +22,27 @@ function entry(
 
 test.group('Import forcé / quota', () => {
   test('premier import du jour autorisé', ({ assert }) => {
-    assert.deepEqual(checkQuota([], NOW, DAY, limits), { ok: true, usedToday: 0 })
+    assert.deepEqual(checkQuota([], NOW, DAY, limits, fr()), { ok: true, usedToday: 0 })
   })
 
   test('refusé si un import tourne déjà', ({ assert }) => {
-    const decision = checkQuota([entry(5, 'running')], NOW, DAY, limits)
+    const decision = checkQuota([entry(5, 'running')], NOW, DAY, limits, fr())
     assert.isFalse(decision.ok)
   })
 
   test('un import bloqué depuis plus de 30 min ne bloque plus, mais compte', ({ assert }) => {
-    const decision = checkQuota([entry(90, 'running')], NOW, DAY, limits)
+    const decision = checkQuota([entry(90, 'running')], NOW, DAY, limits, fr())
     assert.deepEqual(decision, { ok: true, usedToday: 1 })
   })
 
   test('refusé moins d’une heure après le précédent, avec le délai restant', ({ assert }) => {
-    const decision = checkQuota([entry(20, 'failed')], NOW, DAY, limits)
+    const decision = checkQuota([entry(20, 'failed')], NOW, DAY, limits, fr())
     assert.isFalse(decision.ok)
     if (!decision.ok) assert.include(decision.reason, '40 min')
   })
 
   test('plafond de 2 par jour, échecs compris', ({ assert }) => {
-    const decision = checkQuota([entry(300, 'failed'), entry(120)], NOW, DAY, limits)
+    const decision = checkQuota([entry(300, 'failed'), entry(120)], NOW, DAY, limits, fr())
     assert.isFalse(decision.ok)
     if (!decision.ok) assert.include(decision.reason, '2 imports forcés par jour')
   })
@@ -48,7 +52,8 @@ test.group('Import forcé / quota', () => {
       [entry(900, 'success', '2026-11-29'), entry(800, 'success', '2026-11-29')],
       NOW,
       DAY,
-      limits
+      limits,
+      fr()
     )
     assert.deepEqual(decision, { ok: true, usedToday: 0 })
   })

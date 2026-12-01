@@ -13,6 +13,6 @@ export default class WebhookProvider {
   async ready() {
     const registrar = await this.app.container.make(WebhookRegistrar)
     const reporter = await this.app.container.make(ErrorReporter)
-    registrar.ensure().catch((error) => reporter.report('Enregistrement du webhook Firefly', error))
+    registrar.ensure().catch((error) => reporter.report('webhookRegistration', error))
   }
 }

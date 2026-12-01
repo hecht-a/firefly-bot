@@ -1,0 +1,12 @@
+{
+  "title": "🔎 Passage terminé",
+  "transactions": "Alertes transactions : **{count}**",
+  "budgets": "Alertes budgets : **{count}**",
+  "bills": "Alertes abonnements : **{count}**",
+  "failures": "⚠️ En échec : {steps} (détail dans #firefly-logs)",
+  "steps": {
+    "transactions": "Nouvelles transactions",
+    "budgets": "Alertes de budget",
+    "bills": "Alertes d’abonnements"
+  }
+}

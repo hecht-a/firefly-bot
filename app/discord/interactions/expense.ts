@@ -3,7 +3,7 @@ import { transactionUrl } from '#config/bot'
 import { SettingsService } from '#services/settings_service'
 import { FireflyApiError, FireflyClient } from '#services/firefly_client'
 import { FireflyCatalog, type NamedRef } from '#services/firefly_catalog'
-import { formatEuro } from '#lib/format'
+import { translator } from '#lib/i18n'
 import { today } from '#lib/period'
 import { Colors, type InteractionResult } from '#types/messages'
 import type { ComponentHandler, SlashCommand } from '#discord/types'
@@ -36,23 +36,20 @@ function isDuplicateError(error: unknown): boolean {
 export const commands: SlashCommand[] = [
   {
     name: 'depense',
-    description: 'Crée un retrait manuel depuis le compte courant (paiement en espèces)',
     options: [
       {
         name: 'montant',
-        description: 'Montant en euros',
         type: 'number',
         required: true,
         minValue: 0.01,
       },
       {
         name: 'description',
-        description: 'Commerçant ou description',
         type: 'string',
         required: true,
         maxLength: 255,
       },
-      { name: 'budget', description: 'Budget à affecter', type: 'string', autocomplete: true },
+      { name: 'budget', type: 'string', autocomplete: true },
     ],
 
     async autocomplete(option, value) {
@@ -65,10 +62,11 @@ export const commands: SlashCommand[] = [
     },
 
     async handle({ options }) {
+      const tr = await translator()
       const amount = Number(options.montant)
       const description = String(options.description ?? '').trim()
-      if (!Number.isFinite(amount) || amount <= 0) return warning('Le montant doit être positif.')
-      if (!description) return warning('La description est obligatoire.')
+      if (!Number.isFinite(amount) || amount <= 0) return warning(tr.t('expense.errors.amount'))
+      if (!description) return warning(tr.t('expense.errors.description'))
 
       const catalog = await app.container.make(FireflyCatalog)
       const firefly = await app.container.make(FireflyClient)
@@ -76,19 +74,18 @@ export const commands: SlashCommand[] = [
       const settings = await app.container.make(SettingsService)
       const checkingAccount = await settings.get('checkingAccount')
       if (!checkingAccount) {
-        return warning('Aucun compte courant configuré : utilise /config compte-courant.')
+        return warning(tr.t('expense.errors.noCheckingAccount'))
       }
       const account = (await catalog.assetAccounts()).find((a) => a.name === checkingAccount)
       if (!account) {
-        return warning(
-          `Compte « ${checkingAccount} » introuvable dans Firefly : vérifie /config compte-courant.`
-        )
+        return warning(tr.t('expense.errors.accountNotFound', { account: checkingAccount }))
       }
 
       let budget: NamedRef | null = null
       if (typeof options.budget === 'string' && options.budget.trim()) {
         budget = await resolveBudget(catalog, options.budget.trim())
-        if (!budget) return warning(`Budget « ${options.budget} » introuvable.`)
+        if (!budget)
+          return warning(tr.t('expense.errors.budgetNotFound', { budget: options.budget }))
       }
 
       try {
@@ -106,15 +103,16 @@ export const commands: SlashCommand[] = [
           message: {
             embeds: [
               {
-                title: `✅ Dépense créée : ${formatEuro(amount)}`,
+                title: tr.t('expense.created.title', { amount: tr.money(amount) }),
                 url: transactionUrl(transaction.group_id),
                 description: description,
                 color: Colors.success,
                 fields: [
-                  { name: 'Compte', value: account.name, inline: true },
+                  { name: tr.t('expense.created.account'), value: account.name, inline: true },
                   {
-                    name: 'Budget',
-                    value: transaction.budget_name ?? budget?.name ?? 'Aucun',
+                    name: tr.t('expense.created.budget'),
+                    value:
+                      transaction.budget_name ?? budget?.name ?? tr.t('expense.created.noBudget'),
                     inline: true,
                   },
                 ],
@@ -125,9 +123,7 @@ export const commands: SlashCommand[] = [
         }
       } catch (error) {
         if (isDuplicateError(error)) {
-          return warning(
-            'Cette dépense existe déjà dans Firefly (doublon détecté), rien n’a été créé.'
-          )
+          return warning(tr.t('expense.errors.duplicate'))
         }
         throw error
       }

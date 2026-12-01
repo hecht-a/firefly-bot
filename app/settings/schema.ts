@@ -65,31 +65,49 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const CRON_FIELD = /^[\d*,/-]+$/
 
 /**
- * Erreur de validation d'un réglage, message destiné à l'utilisateur.
+ * Motifs de refus d'un réglage ; message traduit `config.errors.<code>`
+ * (resources/lang), affiché par `/config`.
+ */
+export type InvalidSettingCode =
+  | 'locale'
+  | 'currency'
+  | 'object'
+  | 'snowflake'
+  | 'stringList'
+  | 'positiveAmount'
+  | 'accountName'
+  | 'isoDate'
+  | 'ruleGroups'
+  | 'cron'
+  | 'unknown'
+
+/**
+ * Erreur de validation d'un réglage.
  */
 export class InvalidSettingError extends Error {
   constructor(
     readonly key: SettingKey,
-    readonly reason: string
+    readonly code: InvalidSettingCode,
+    readonly params: Record<string, string> = {}
   ) {
-    super(`${key} : ${reason}`)
+    super(`${key} : réglage invalide (${code})`)
     this.name = 'InvalidSettingError'
   }
 }
 
-function fail(key: SettingKey, reason: string): never {
-  throw new InvalidSettingError(key, reason)
+function fail(key: SettingKey, code: InvalidSettingCode, params?: Record<string, string>): never {
+  throw new InvalidSettingError(key, code, params)
 }
 
 function snowflakeOrNull(key: SettingKey, value: unknown): string | null {
   if (value === null) return null
-  if (typeof value !== 'string' || !SNOWFLAKE.test(value)) fail(key, 'identifiant Discord attendu')
+  if (typeof value !== 'string' || !SNOWFLAKE.test(value)) fail(key, 'snowflake')
   return value
 }
 
 function stringList(key: SettingKey, value: unknown): string[] {
   if (!Array.isArray(value) || value.some((v) => typeof v !== 'string' || !v.trim()))
-    fail(key, 'liste de textes attendue')
+    fail(key, 'stringList')
   return [...new Set((value as string[]).map((v) => v.trim()))]
 }
 
@@ -107,15 +125,14 @@ export function isValidCron(expression: string): boolean {
 export function validateSetting<K extends SettingKey>(key: K, value: unknown): BotSettings[K] {
   switch (key) {
     case 'locale':
-      if (!LOCALES.includes(value as Locale)) fail(key, `valeurs possibles : ${LOCALES.join(', ')}`)
+      if (!LOCALES.includes(value as Locale)) fail(key, 'locale', { values: LOCALES.join(', ') })
       return value as BotSettings[K]
     case 'currency':
-      if (typeof value !== 'string' || !/^[A-Z]{3}$/.test(value))
-        fail(key, 'code ISO à 3 lettres attendu (EUR)')
+      if (typeof value !== 'string' || !/^[A-Z]{3}$/.test(value)) fail(key, 'currency')
       return value as BotSettings[K]
     case 'channels': {
       const v = value as Record<string, unknown>
-      if (!v || typeof v !== 'object') fail(key, 'objet attendu')
+      if (!v || typeof v !== 'object') fail(key, 'object')
       return {
         finances: snowflakeOrNull(key, v.finances ?? null),
         reports: snowflakeOrNull(key, v.reports ?? null),
@@ -124,27 +141,26 @@ export function validateSetting<K extends SettingKey>(key: K, value: unknown): B
     }
     case 'alertThreshold':
       if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
-        fail(key, 'montant positif attendu')
+        fail(key, 'positiveAmount')
       return value as BotSettings[K]
     case 'savingsAccounts':
     case 'bankRawPrefixes':
       return stringList(key, value) as BotSettings[K]
     case 'checkingAccount':
-      if (value !== null && (typeof value !== 'string' || !value.trim()))
-        fail(key, 'nom de compte attendu')
+      if (value !== null && (typeof value !== 'string' || !value.trim())) fail(key, 'accountName')
       return (value === null ? null : (value as string).trim()) as BotSettings[K]
     case 'consentExpires':
       if (
         value !== null &&
         (typeof value !== 'string' || !ISO_DATE.test(value) || Number.isNaN(Date.parse(value)))
       )
-        fail(key, 'date AAAA-MM-JJ attendue')
+        fail(key, 'isoDate')
       return value as BotSettings[K]
     case 'ruleGroups': {
       const v = value as Record<string, unknown>
       const names = ['labels', 'budgets', 'categories'] as const
       if (!v || names.some((n) => typeof v[n] !== 'string' || !(v[n] as string).trim()))
-        fail(key, 'noms des groupes labels, budgets, categories attendus')
+        fail(key, 'ruleGroups')
       return Object.fromEntries(names.map((n) => [n, (v[n] as string).trim()])) as BotSettings[K]
     }
     case 'actorRoleId':
@@ -155,11 +171,11 @@ export function validateSetting<K extends SettingKey>(key: K, value: unknown): B
         !v ||
         SCHEDULED_TASKS.some((t) => typeof v[t] !== 'string' || !isValidCron(v[t] as string))
       )
-        fail(key, 'expression cron à 5 champs attendue pour chaque tâche')
+        fail(key, 'cron')
       return Object.fromEntries(
         SCHEDULED_TASKS.map((t) => [t, (v[t] as string).trim()])
       ) as BotSettings[K]
     }
   }
-  return fail(key, 'réglage inconnu')
+  return fail(key, 'unknown')
 }

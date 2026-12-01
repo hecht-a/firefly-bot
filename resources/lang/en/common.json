@@ -1,0 +1,5 @@
+{
+  "percent": "{value}%",
+  "forbidden": "⛔ You don’t have access to this action: it requires the authorized role (/config role) or the “Manage Server” permission.",
+  "failure": "❌ The action failed. Details are in #firefly-logs, you can try again."
+}

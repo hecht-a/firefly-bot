@@ -41,6 +41,7 @@ Stack : AdonisJS v7 (TypeScript, Node 26), discord.js v14, Lucid + SQLite, `@ado
 - **Planning.** Il est enregistré par le serveur (`start/scheduler.ts`) et exécuté par le worker.
 - **Aucun état en mémoire.** Les boutons encodent leur cible (`budget:<journalId>`, `rule:<journalId>`…) et continuent de fonctionner après un redémarrage.
 - **Organisation du code.** `app/features` contient la logique métier, sans discord.js. `app/discord` contient l'adaptateur (rendu, gateway, routage des interactions).
+- **Langue.** Les messages Discord existent en français (défaut) et en anglais : réglage à chaud `/config langue`, montants dans la devise de `/config devise`. Textes dans `resources/lang/<fr|en>/*.json` (syntaxe ICU, `@adonisjs/i18n`) ; `translator()` (`app/lib/i18n.ts`) fournit les textes et les formats (montants, dates, mois, pourcentages). Les commandes slash gardent leurs noms français ; Discord affiche les noms et descriptions anglais (`commands.json`) aux membres dont le client est en anglais. Les journaux techniques et les commandes Ace restent en français.
 
 ## 1. Créer l'application Discord
 

@@ -40,6 +40,6 @@ export default class ManualImportJob extends Job<Payload> {
       .where('id', this.payload.importId)
       .where('status', 'running')
       .update({ status: 'failed', error: error.message, finished_at: DateTime.now().toSQL() })
-    await this.reporter.report('Import forcé', error)
+    await this.reporter.report('manualImport', error)
   }
 }

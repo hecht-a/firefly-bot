@@ -1,6 +1,4 @@
 import {
-  ApplicationCommandOptionType,
-  ChannelType,
   Client,
   Events,
   GatewayIntentBits,
@@ -13,14 +11,14 @@ import {
   type Interaction,
   type MessageComponentInteraction,
   type ModalSubmitInteraction,
-  type RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord.js'
 import type { Logger } from '@adonisjs/core/logger'
 import type { Secret } from '@adonisjs/core/helpers'
 import { renderPayload as renderMessage, renderModal } from '#discord/render'
+import { buildCommandsBody } from '#discord/command_localization'
+import { translator, type Translator } from '#lib/i18n'
 import type {
   AccessLevel,
-  CommandOption,
   ComponentContext,
   ComponentHandler,
   DeferMode,
@@ -43,32 +41,12 @@ export interface DiscordServiceConfig {
 /** Niveau effectif d'un utilisateur ; `none` = aucune action possible. */
 type UserAccess = AccessLevel | 'none'
 
-const OPTION_TYPES = {
-  string: ApplicationCommandOptionType.String,
-  number: ApplicationCommandOptionType.Number,
-  integer: ApplicationCommandOptionType.Integer,
-  boolean: ApplicationCommandOptionType.Boolean,
-  channel: ApplicationCommandOptionType.Channel,
-  role: ApplicationCommandOptionType.Role,
-} as const
-
-const FORBIDDEN: Message = {
-  embeds: [
-    {
-      description:
-        '⛔ Tu n’as pas accès à cette action : il faut le rôle autorisé (/config role) ou la permission « Gérer le serveur ».',
-      color: Colors.danger,
-    },
-  ],
+function forbidden(tr: Translator): Message {
+  return { embeds: [{ description: tr.t('common.forbidden'), color: Colors.danger }] }
 }
 
-const FAILURE: Message = {
-  embeds: [
-    {
-      description: '❌ L’action a échoué. Le détail est dans #firefly-logs, tu peux réessayer.',
-      color: Colors.danger,
-    },
-  ],
+function failure(tr: Translator): Message {
+  return { embeds: [{ description: tr.t('common.failure'), color: Colors.danger }] }
 }
 
 /**
@@ -111,7 +89,7 @@ export class DiscordService {
       try {
         await this.publishCommands(client.application.id)
       } catch (error) {
-        await this.config.reporter.report('Enregistrement des commandes slash', error)
+        await this.config.reporter.report('commandsRegistration', error)
       }
     })
     this.#client.on(Events.InteractionCreate, (interaction) => {
@@ -133,23 +111,8 @@ export class DiscordService {
    * contrairement aux commandes globales).
    */
   private async publishCommands(applicationId: string) {
-    const body: RESTPostAPIChatInputApplicationCommandsJSONBody[] = [
-      ...this.#commands.values(),
-    ].map((command) => ({
-      name: command.name,
-      description: command.description,
-      options: command.subcommands
-        ? command.subcommands.map((sub) => ({
-            type: ApplicationCommandOptionType.Subcommand as const,
-            name: sub.name,
-            description: sub.description,
-            options: (sub.options ?? []).map(toApiOption),
-          }))
-        : (command.options ?? []).map(toApiOption),
-      // Commandes d'administration masquées aux membres sans « Gérer le serveur ».
-      default_member_permissions:
-        command.access === 'admin' ? String(PermissionFlagsBits.ManageGuild) : undefined,
-    })) as RESTPostAPIChatInputApplicationCommandsJSONBody[]
+    // Noms et descriptions traduits (français par défaut, anglais selon le client).
+    const body = buildCommandsBody([...this.#commands.values()])
     const rest = new REST({ version: '10' }).setToken(this.config.token.release())
     await rest.put(Routes.applicationGuildCommands(applicationId, this.config.guildId), { body })
     this.config.logger.info({ count: body.length }, 'commandes slash enregistrées')
@@ -167,7 +130,10 @@ export class DiscordService {
         { userId: interaction.user.id, required },
         'interaction refusée (droits insuffisants)'
       )
-      await interaction.reply({ ...renderMessage(FORBIDDEN), flags: MessageFlags.Ephemeral })
+      await interaction.reply({
+        ...renderMessage(forbidden(await translator())),
+        flags: MessageFlags.Ephemeral,
+      })
       return
     }
 
@@ -241,8 +207,8 @@ export class DiscordService {
       }
       await this.respondDeferred(interaction, result)
     } catch (error) {
-      await this.config.reporter.report(`Commande /${command.name}`, error)
-      await interaction.editReply(renderMessage(FAILURE)).catch(() => {})
+      await this.config.reporter.report('command', error, { name: command.name })
+      await interaction.editReply(renderMessage(failure(await translator()))).catch(() => {})
     }
   }
 
@@ -302,12 +268,18 @@ export class DiscordService {
         await this.respondDeferred(interaction, result, handler.defer)
       }
     } catch (error) {
-      await this.config.reporter.report(`Interaction ${handler.kind} « ${handler.prefix} »`, error)
-      const failure = { ...renderMessage(FAILURE), flags: MessageFlags.Ephemeral as const }
+      await this.config.reporter.report('interaction', error, {
+        kind: handler.kind,
+        prefix: handler.prefix,
+      })
+      const reply = {
+        ...renderMessage(failure(await translator())),
+        flags: MessageFlags.Ephemeral as const,
+      }
       if (interaction.deferred || interaction.replied) {
-        await interaction.followUp(failure).catch(() => {})
+        await interaction.followUp(reply).catch(() => {})
       } else {
-        await interaction.reply(failure).catch(() => {})
+        await interaction.reply(reply).catch(() => {})
       }
     }
   }
@@ -406,24 +378,6 @@ async function respondImmediate(
 
 function toUser(id: string): InteractionUser {
   return { id, mention: `<@${id}>` }
-}
-
-function toApiOption(option: CommandOption) {
-  return {
-    type: OPTION_TYPES[option.type],
-    name: option.name,
-    description: option.description,
-    required: option.required ?? false,
-    autocomplete: option.autocomplete,
-    min_value: option.minValue,
-    max_length: option.maxLength,
-    choices: option.choices,
-    // Salons où le bot peut poster.
-    channel_types:
-      option.type === 'channel'
-        ? [ChannelType.GuildText, ChannelType.GuildAnnouncement]
-        : undefined,
-  }
 }
 
 function allows(access: UserAccess, required: AccessLevel): boolean {

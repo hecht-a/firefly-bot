@@ -3,18 +3,11 @@ import { SettingsService } from '#services/settings_service'
 import BotState from '#models/bot_state'
 import { Notifier } from '#discord/notifier'
 import { daysBetween, today } from '#lib/period'
-import { formatDate } from '#lib/format'
+import { translator, type Translator } from '#lib/i18n'
 import { Colors, type OutgoingMessage } from '#types/messages'
 
 /** Le rappel part quand l'expiration est à 10 jours ou moins. */
 export const REMINDER_DAYS = 10
-
-const RENEWAL_STEPS = [
-  '1. Ouvre le Data Importer Firefly.',
-  '2. Relance la connexion Enable Banking (Crédit Agricole du Nord Est) et valide le consentement dans l’app bancaire.',
-  '3. Mets à jour `/import/config.json` si l’identifiant de session change.',
-  '4. Reporte la nouvelle date dans la variable `CONSENT_EXPIRES` du bot puis redémarre-le.',
-].join('\n')
 
 export type ConsentState = 'ok' | 'expiring' | 'expired'
 
@@ -51,32 +44,39 @@ export default class ConsentReminder {
     const key = `${state === 'expired' ? 'consent_expired' : 'consent_reminder'}:${expires}`
     if (await BotState.read(key)) return false
 
-    await this.notifier.send(this.message(state, expires, daysBetween(todayDate, expires)))
+    await this.notifier.send(
+      consentMessage(state, expires, daysBetween(todayDate, expires), await translator())
+    )
     await BotState.write(key, todayDate)
     return true
   }
+}
 
-  private message(
-    state: Exclude<ConsentState, 'ok'>,
-    expires: string,
-    remaining: number
-  ): OutgoingMessage {
-    const expired = state === 'expired'
-    return {
-      channel: 'logs',
-      embeds: [
-        {
-          title: expired
-            ? '🔴 Consentement bancaire expiré'
-            : `🟠 Consentement bancaire : expire dans ${remaining} jour${remaining > 1 ? 's' : ''}`,
-          description: expired
-            ? `Le consentement a expiré le **${formatDate(expires)}** : l’import du soir ne récupère plus rien.`
-            : `Le consentement expire le **${formatDate(expires)}**.`,
-          color: expired ? Colors.danger : Colors.warning,
-          fields: [{ name: 'Pour le renouveler', value: RENEWAL_STEPS }],
-          timestamp: new Date().toISOString(),
-        },
-      ],
-    }
+/**
+ * Rappel (orange) ou alerte d'expiration (rouge) du consentement bancaire.
+ */
+export function consentMessage(
+  state: Exclude<ConsentState, 'ok'>,
+  expires: string,
+  remaining: number,
+  tr: Translator
+): OutgoingMessage {
+  const expired = state === 'expired'
+  const date = tr.date(expires)
+  return {
+    channel: 'logs',
+    embeds: [
+      {
+        title: expired
+          ? tr.t('consent.expired.title')
+          : tr.t('consent.expiring.title', { days: remaining }),
+        description: expired
+          ? tr.t('consent.expired.description', { date })
+          : tr.t('consent.expiring.description', { date }),
+        color: expired ? Colors.danger : Colors.warning,
+        fields: [{ name: tr.t('consent.renewTitle'), value: tr.t('consent.renewSteps') }],
+        timestamp: new Date().toISOString(),
+      },
+    ],
   }
 }

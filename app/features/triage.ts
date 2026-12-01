@@ -7,6 +7,7 @@ import { lastDays } from '#lib/period'
 import { triageMessage, type MerchantSuggestion } from '#embeds/triage'
 import type { Transaction } from '#types/firefly'
 import type { OutgoingMessage } from '#types/messages'
+import { translator } from '#lib/i18n'
 
 /** Fenêtre du récapitulatif. */
 const TRIAGE_DAYS = 60
@@ -37,16 +38,19 @@ export default class Triage {
     ])
     const transactions = [...withdrawals, ...deposits]
 
-    return triageMessage({
-      days: TRIAGE_DAYS,
-      since: period.start,
-      noBudget: transactions.filter((t) => t.type === 'withdrawal' && !t.budget_id),
-      raw: transactions.filter((t) => isRawDescription(t.description, prefixes)),
-      unknown: transactions.filter(
-        (t) => t.destination_name === UNKNOWN_DESTINATION || t.source_name === UNKNOWN_SOURCE
-      ),
-      suggestions: await this.suggestions(),
-    })
+    return triageMessage(
+      {
+        days: TRIAGE_DAYS,
+        since: period.start,
+        noBudget: transactions.filter((t) => t.type === 'withdrawal' && !t.budget_id),
+        raw: transactions.filter((t) => isRawDescription(t.description, prefixes)),
+        unknown: transactions.filter(
+          (t) => t.destination_name === UNKNOWN_DESTINATION || t.source_name === UNKNOWN_SOURCE
+        ),
+        suggestions: await this.suggestions(),
+      },
+      await translator()
+    )
   }
 
   /**

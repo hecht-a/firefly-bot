@@ -1,5 +1,6 @@
 import type { ChartConfiguration, Plugin } from 'chart.js'
-import { ChartTheme, euroTick, ratioColor } from '#charts/theme'
+import { ChartTheme, ratioColor } from '#charts/theme'
+import type { Translator } from '#lib/i18n'
 import type { BudgetStatus } from '#services/budget_status'
 
 /** Au-delà, la barre est coupée (le montant exact reste écrit). */
@@ -34,7 +35,7 @@ const thresholds: Plugin<'bar'> = {
 /**
  * Montants « dépensé / limite » écrits au bout de chaque barre.
  */
-function amountLabels(statuses: BudgetStatus[]): Plugin<'bar'> {
+function amountLabels(statuses: BudgetStatus[], tr: Translator): Plugin<'bar'> {
   return {
     id: 'amountLabels',
     afterDatasetsDraw(chart) {
@@ -46,7 +47,7 @@ function amountLabels(statuses: BudgetStatus[]): Plugin<'bar'> {
       ctx.textBaseline = 'middle'
       meta.data.forEach((bar, index) => {
         const status = statuses[index]
-        const label = `${euroTick(status.spent)} / ${euroTick(status.limit)}`
+        const label = `${tr.moneyTick(status.spent)} / ${tr.moneyTick(status.limit)}`
         const { x, y } = bar.getProps(['x', 'y'], true) as { x: number; y: number }
         const width = ctx.measureText(label).width
         // Dans la barre si elle est assez longue, sinon juste après.
@@ -64,7 +65,10 @@ function amountLabels(statuses: BudgetStatus[]): Plugin<'bar'> {
  * `/budgets` : une barre par budget limité, en % de la limite.
  * `null` si aucun budget n'a de limite ce mois-ci.
  */
-export function budgetsChartConfig(statuses: BudgetStatus[]): ChartConfiguration<'bar'> | null {
+export function budgetsChartConfig(
+  statuses: BudgetStatus[],
+  tr: Translator
+): ChartConfiguration<'bar'> | null {
   const limited = statuses.filter((s) => s.limit > 0).sort((a, b) => b.ratio - a.ratio)
   if (limited.length === 0) return null
 
@@ -95,13 +99,13 @@ export function budgetsChartConfig(statuses: BudgetStatus[]): ChartConfiguration
         x: {
           min: 0,
           max: maxPercent,
-          ticks: { callback: (value) => `${value} %`, stepSize: TICK_STEP },
+          ticks: { callback: (value) => tr.t('common.percent', { value }), stepSize: TICK_STEP },
           grid: { color: ChartTheme.grid },
         },
         y: { grid: { display: false }, ticks: { font: { size: 16, weight: 600 } } },
       },
     },
-    plugins: [thresholds, amountLabels(limited)],
+    plugins: [thresholds, amountLabels(limited, tr)],
   }
 }
 

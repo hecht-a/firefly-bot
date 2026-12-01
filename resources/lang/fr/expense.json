@@ -1,0 +1,16 @@
+{
+  "errors": {
+    "amount": "Le montant doit être positif.",
+    "description": "La description est obligatoire.",
+    "noCheckingAccount": "Aucun compte courant configuré : utilise /config compte-courant.",
+    "accountNotFound": "Compte « {account} » introuvable dans Firefly : vérifie /config compte-courant.",
+    "budgetNotFound": "Budget « {budget} » introuvable.",
+    "duplicate": "Cette dépense existe déjà dans Firefly (doublon détecté), rien n’a été créé."
+  },
+  "created": {
+    "title": "✅ Dépense créée : {amount}",
+    "account": "Compte",
+    "budget": "Budget",
+    "noBudget": "Aucun"
+  }
+}

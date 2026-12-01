@@ -1,0 +1,15 @@
+{
+  "priceChanged": {
+    "title": "{icon} Prix changé : {name}",
+    "paid": "Payé",
+    "expected": "Attendu",
+    "date": "Date",
+    "footer": "Mets à jour le montant de l’abonnement dans Firefly si le nouveau prix est normal."
+  },
+  "missing": {
+    "title": "⏰ Abonnement non payé : {name}",
+    "description": "Attendu le **{date}** ({days} jours de retard), aucun paiement lié trouvé.",
+    "expectedAmount": "Montant attendu",
+    "footer": "Paiement arrivé sans être lié ? Vérifie la règle de l’abonnement dans Firefly."
+  }
+}

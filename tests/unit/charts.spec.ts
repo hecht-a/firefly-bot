@@ -7,6 +7,10 @@ import { netWorthChartConfig, netWorthSeries } from '#charts/net_worth'
 import { euroTick, shortMonth } from '#charts/theme'
 import { renderEmbed, renderPayload } from '#discord/render'
 import type { BudgetStatus } from '#services/budget_status'
+import { createTranslator } from '#lib/i18n'
+
+/** Messages en français (langue par défaut), comme en production sans réglage. */
+const fr = () => createTranslator('fr')
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47])
 
@@ -57,8 +61,11 @@ test.group('Graphiques / calculs', () => {
   })
 
   test('budgets : null sans aucune limite, budgets sans limite exclus', ({ assert }) => {
-    assert.isNull(budgetsChartConfig([status('Loisirs', 50, 0)]))
-    const config = budgetsChartConfig([status('Loisirs', 50, 0), status('Courses', 330, 300)])!
+    assert.isNull(budgetsChartConfig([status('Loisirs', 50, 0)], fr()))
+    const config = budgetsChartConfig(
+      [status('Loisirs', 50, 0), status('Courses', 330, 300)],
+      fr()
+    )!
     assert.deepEqual(config.data.labels, ['Courses'])
     assert.deepEqual(config.data.datasets[0].data, [110])
   })
@@ -69,7 +76,7 @@ test.group('Graphiques / calculs', () => {
       amount: 100 - i,
       delta: '',
     }))
-    const config = expensesDonutConfig(budgets)!
+    const config = expensesDonutConfig(budgets, fr())!
     assert.lengthOf(config.data.labels!, 8)
     assert.include(String(config.data.labels![7]), 'Autres')
     assert.equal(config.data.datasets[0].data[7], 93 + 92)
@@ -84,20 +91,34 @@ test.group('Graphiques / calculs', () => {
 test.group('Graphiques / rendu PNG', () => {
   test('chaque graphique produit un PNG', async ({ assert }) => {
     const configs = [
-      budgetsChartConfig([status('Courses', 280, 300), status('Restauration', 130, 100)]),
-      budgetPaceChartConfig({ month: '2026-11', limit: 300, cumulative: [10, 40, 90, 260] }),
-      expensesDonutConfig([
-        { name: 'Courses', amount: 280, delta: '' },
-        { name: 'Voiture', amount: 120, delta: '' },
-      ]),
-      trendChartConfig([
-        { month: '2026-10', income: 2100, expenses: 1500, savings: 400 },
-        { month: '2026-11', income: 2100, expenses: 1700, savings: 300 },
-      ]),
-      netWorthChartConfig([
-        { date: '2026-10-31', value: 10000 },
-        { date: '2026-11-30', value: 10400 },
-      ]),
+      budgetsChartConfig([status('Courses', 280, 300), status('Restauration', 130, 100)], fr()),
+      budgetPaceChartConfig({
+        month: '2026-11',
+        limit: 300,
+        cumulative: [10, 40, 90, 260],
+        tr: fr(),
+      }),
+      expensesDonutConfig(
+        [
+          { name: 'Courses', amount: 280, delta: '' },
+          { name: 'Voiture', amount: 120, delta: '' },
+        ],
+        fr()
+      ),
+      trendChartConfig(
+        [
+          { month: '2026-10', income: 2100, expenses: 1500, savings: 400 },
+          { month: '2026-11', income: 2100, expenses: 1700, savings: 300 },
+        ],
+        fr()
+      ),
+      netWorthChartConfig(
+        [
+          { date: '2026-10-31', value: 10000 },
+          { date: '2026-11-30', value: 10400 },
+        ],
+        fr()
+      ),
     ]
     for (const config of configs) {
       const png = await renderChart(config!, { height: budgetsChartHeight([]) })

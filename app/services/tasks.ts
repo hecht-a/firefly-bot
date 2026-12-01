@@ -19,7 +19,7 @@ export const TASKS = {
     const registrar = await app.container.make(WebhookRegistrar)
     await registrar.ensure().catch(async (error) => {
       const reporter = await app.container.make(ErrorReporter)
-      await reporter.report('Vérification du webhook Firefly', error)
+      await reporter.report('webhookCheck', error)
     })
     const check = await app.container.make(Check)
     await check.run()

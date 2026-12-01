@@ -5,105 +5,51 @@ import { registerSchedules } from '#services/schedules'
 import {
   DEFAULT_SETTINGS,
   InvalidSettingError,
+  LOCALES,
+  SCHEDULED_TASKS,
   isValidCron,
   type BotSettings,
   type ScheduledTask,
   type SettingKey,
 } from '#settings/schema'
-import { formatEuro } from '#lib/format'
+import { translator, type Translator } from '#lib/i18n'
 import { Colors, type EmbedField, type InteractionResult } from '#types/messages'
 import { LIMITS, embedsReply, filterChoices, truncate, warningReply } from '#discord/replies'
 import type { CommandContext, SlashCommand } from '#discord/types'
 
-/* ------------------------------------------------------------------ */
-/* Textes                                                               */
-/* ------------------------------------------------------------------ */
+/*
+ * Textes : `config.*` (réponses) et `commands.config.*` (définition de la
+ * commande) dans resources/lang/<langue>/.
+ */
 
-const TEXT = {
-  commandDescription: 'Réglages du bot (admins)',
-  savedTitle: '✅ Réglage enregistré',
-  oldValue: 'Ancienne valeur',
-  newValue: 'Nouvelle valeur',
-  overviewTitle: '⚙️ Réglages du bot',
-  none: 'Aucun',
-  noneFeminine: 'Aucune',
-  adminsOnly: 'Aucun (admins seulement)',
-  noReminder: 'Aucun rappel',
-  unknownSubcommand: 'Sous-commande inconnue.',
-  accountNotFound: (name: string) => `Compte d’actif « ${name} » introuvable dans Firefly.`,
-  accountRequired: 'Indique un compte.',
-  prefixRequired: 'Indique un préfixe.',
-  consentRequired: 'Indique une date (AAAA-MM-JJ) ou `aucun: True` pour désactiver le rappel.',
-  invalidCron: (cron: string) =>
-    `Expression cron invalide : \`${cron}\`. 5 champs attendus (minute heure jour mois jour-de-semaine), ex. \`12 10 * * 0\`.`,
-  notInList: (value: string) => `« ${value} » n’est pas dans la liste.`,
-  labels: {
-    channels: 'Salons',
-    actorRoleId: 'Rôle autorisé',
-    alertThreshold: 'Seuil des grosses dépenses',
-    currency: 'Devise',
-    locale: 'Langue',
-    savingsAccounts: 'Comptes d’épargne',
-    checkingAccount: 'Compte courant',
-    consentExpires: 'Fin du consentement bancaire',
-    ruleGroups: 'Groupes de règles',
-    schedule: 'Planning',
-    bankRawPrefixes: 'Préfixes des libellés bancaires',
-  } satisfies Record<SettingKey, string>,
-  channels: { finances: 'Finances', reports: 'Rapports', logs: 'Logs' },
-  ruleGroups: { labels: 'Libellés', budgets: 'Budgets', categories: 'Catégories' },
-  tasks: {
-    check: 'Vérification des opérations',
-    triage: 'Tri hebdomadaire',
-    monthlyReport: 'Rapport mensuel',
-    consentReminder: 'Rappel du consentement',
-  } satisfies Record<ScheduledTask, string>,
-  weekdays: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
-  cron: {
-    hourly: (minute: string) => `toutes les heures à la minute ${minute}`,
-    daily: (time: string) => `tous les jours à ${time}`,
-    weekly: (day: string, time: string) => `chaque ${day} à ${time}`,
-    monthly: (day: string, time: string) => `le ${day} de chaque mois à ${time}`,
-    custom: 'personnalisé',
-  },
-  subcommands: {
-    voir: 'Affiche tous les réglages',
-    salon: 'Salon d’un type de message',
-    role: 'Rôle autorisé à agir (budgets, règles, /depense)',
-    seuil: 'Seuil des grosses dépenses',
-    langue: 'Langue du bot',
-    devise: 'Devise d’affichage',
-    epargne: 'Comptes d’épargne du rapport mensuel',
-    compteCourant: 'Compte débité par /depense',
-    consentement: 'Date de fin du consentement bancaire',
-    groupes: 'Groupes de règles Firefly utilisés par le bot',
-    horaire: 'Horaire d’une tâche planifiée',
-    prefixes: 'Débuts des libellés bruts de la banque',
-  },
-  options: {
-    type: 'Type de message',
-    salon: 'Salon',
-    role: 'Rôle (vide = admins seulement)',
-    montant: 'Montant en euros',
-    langue: 'Langue',
-    devise: 'Code ISO à 3 lettres (EUR)',
-    action: 'Action',
-    compte: 'Compte d’actif Firefly',
-    date: 'Date AAAA-MM-JJ',
-    aucun: 'Désactiver le rappel',
-    groupe: 'Groupe',
-    nom: 'Nom du groupe dans Firefly',
-    tache: 'Tâche',
-    cron: 'Cron à 5 champs, ex. « 12 10 * * 0 » = dimanche 10:12',
-    prefixe: 'Début de libellé, ex. « PAIEMENT PAR CARTE »',
-  },
-  actions: {
-    add: 'ajouter',
-    remove: 'retirer',
-    clear: 'vider',
-    reset: 'reinitialiser',
-  },
+/** Valeurs (internes) de l'option `action` ; libellés traduits dans commands.json. */
+const ACTIONS = {
+  add: 'ajouter',
+  remove: 'retirer',
+  clear: 'vider',
+  reset: 'reinitialiser',
 } as const
+
+const CHANNEL_KEYS = ['finances', 'reports', 'logs'] as const
+const RULE_GROUP_KEYS = ['labels', 'budgets', 'categories'] as const
+/** Ordre du récapitulatif `/config voir`. */
+const OVERVIEW_KEYS: SettingKey[] = [
+  'channels',
+  'actorRoleId',
+  'alertThreshold',
+  'currency',
+  'locale',
+  'savingsAccounts',
+  'checkingAccount',
+  'consentExpires',
+  'ruleGroups',
+  'schedule',
+  'bankRawPrefixes',
+]
+const INLINE_KEYS = new Set<SettingKey>(['alertThreshold', 'currency', 'locale'])
+/** 1er janvier 2023 : un dimanche (jour 0 du cron). */
+const FIRST_SUNDAY = Date.UTC(2023, 0, 1)
+const DAY_MS = 24 * 60 * 60 * 1000
 
 /* ------------------------------------------------------------------ */
 /* Affichage                                                            */
@@ -112,93 +58,96 @@ const TEXT = {
 const pad = (value: string) => value.padStart(2, '0')
 const isNumber = (part: string) => /^\d+$/.test(part)
 
+function weekdayName(day: number, tr: Translator): string {
+  return tr.i18n.formatDate(new Date(FIRST_SUNDAY + (day % 7) * DAY_MS), {
+    weekday: 'long',
+    timeZone: 'UTC',
+  })
+}
+
 /**
  * Description lisible des expressions cron les plus courantes.
  */
-export function describeCron(expression: string): string {
+export function describeCron(expression: string, tr: Translator): string {
   const [minute, hour, day, month, weekday] = expression.trim().split(/\s+/)
   const time = `${pad(hour ?? '')}:${pad(minute ?? '')}`
-  if (!isNumber(minute ?? '') || month !== '*') return TEXT.cron.custom
-  if (hour === '*' && day === '*' && weekday === '*') return TEXT.cron.hourly(minute)
-  if (!isNumber(hour ?? '')) return TEXT.cron.custom
-  if (day === '*' && weekday === '*') return TEXT.cron.daily(time)
+  const custom = tr.t('config.cron.custom')
+  if (!isNumber(minute ?? '') || month !== '*') return custom
+  if (hour === '*' && day === '*' && weekday === '*') return tr.t('config.cron.hourly', { minute })
+  if (!isNumber(hour ?? '')) return custom
+  if (day === '*' && weekday === '*') return tr.t('config.cron.daily', { time })
   if (day === '*' && isNumber(weekday ?? '')) {
-    const name = TEXT.weekdays[Number(weekday) % 7]
-    return TEXT.cron.weekly(name, time)
+    return tr.t('config.cron.weekly', { day: weekdayName(Number(weekday), tr), time })
   }
-  if (isNumber(day ?? '') && weekday === '*') return TEXT.cron.monthly(day, time)
-  return TEXT.cron.custom
+  if (isNumber(day ?? '') && weekday === '*') return tr.t('config.cron.monthly', { day, time })
+  return custom
 }
-
-const channel = (id: string | null) => (id ? `<#${id}>` : TEXT.none)
-const list = (values: string[]) => (values.length ? values.join(', ') : TEXT.none)
 
 /**
  * Valeur d'un réglage telle qu'affichée dans Discord.
  */
-function display<K extends SettingKey>(key: K, value: BotSettings[K]): string {
+function display<K extends SettingKey>(key: K, value: BotSettings[K], tr: Translator): string {
   const v = value as BotSettings[SettingKey]
+  const none = tr.t('config.none')
+  const channel = (id: string | null) => (id ? `<#${id}>` : none)
+  const list = (values: string[]) => (values.length ? values.join(', ') : none)
   switch (key) {
     case 'channels': {
       const c = v as BotSettings['channels']
-      return (Object.keys(TEXT.channels) as (keyof typeof TEXT.channels)[])
-        .map((k) => `${TEXT.channels[k]} : ${channel(c[k])}`)
-        .join('\n')
+      return CHANNEL_KEYS.map((k) => `${tr.t(`config.channels.${k}`)} : ${channel(c[k])}`).join(
+        '\n'
+      )
     }
     case 'actorRoleId':
-      return v ? `<@&${v as string}>` : TEXT.adminsOnly
+      return v ? `<@&${v as string}>` : tr.t('config.adminsOnly')
     case 'alertThreshold':
-      return formatEuro(v as number)
+      return tr.money(v as number)
     case 'savingsAccounts':
     case 'bankRawPrefixes':
       return list(v as string[])
     case 'checkingAccount':
-      return (v as string | null) ?? TEXT.none
+      return (v as string | null) ?? none
     case 'consentExpires':
-      return (v as string | null) ?? TEXT.noReminder
+      return (v as string | null) ?? tr.t('config.noReminder')
     case 'ruleGroups': {
       const g = v as BotSettings['ruleGroups']
-      return (Object.keys(TEXT.ruleGroups) as (keyof typeof TEXT.ruleGroups)[])
-        .map((k) => `${TEXT.ruleGroups[k]} : ${g[k]}`)
-        .join('\n')
+      return RULE_GROUP_KEYS.map((k) => `${tr.t(`config.ruleGroups.${k}`)} : ${g[k]}`).join('\n')
     }
     case 'schedule': {
       const s = v as BotSettings['schedule']
-      return (Object.keys(TEXT.tasks) as ScheduledTask[])
-        .map((t) => `${TEXT.tasks[t]} : ${describeCron(s[t])} (\`${s[t]}\`)`)
-        .join('\n')
+      return SCHEDULED_TASKS.map(
+        (t) => `${tr.t(`config.tasks.${t}`)} : ${describeCron(s[t], tr)} (\`${s[t]}\`)`
+      ).join('\n')
     }
     default:
       return String(v)
   }
 }
 
-function field(name: string, value: string, inline = false): EmbedField {
-  return { name, value: truncate(value || TEXT.none, LIMITS.fieldValue), inline }
+function field(name: string, value: string, tr: Translator, inline = false): EmbedField {
+  return { name, value: truncate(value || tr.t('config.none'), LIMITS.fieldValue), inline }
 }
 
-function overview(settings: BotSettings): InteractionResult {
-  const keys: SettingKey[] = [
-    'channels',
-    'actorRoleId',
-    'alertThreshold',
-    'currency',
-    'locale',
-    'savingsAccounts',
-    'checkingAccount',
-    'consentExpires',
-    'ruleGroups',
-    'schedule',
-    'bankRawPrefixes',
-  ]
-  const inline = new Set<SettingKey>(['alertThreshold', 'currency', 'locale'])
+function overview(settings: BotSettings, tr: Translator): InteractionResult {
   return embedsReply([
     {
-      title: TEXT.overviewTitle,
+      title: tr.t('config.overviewTitle'),
       color: Colors.info,
-      fields: keys.map((k) => field(TEXT.labels[k], display(k, settings[k]), inline.has(k))),
+      fields: OVERVIEW_KEYS.map((k) =>
+        field(tr.t(`config.labels.${k}`), display(k, settings[k], tr), tr, INLINE_KEYS.has(k))
+      ),
     },
   ])
+}
+
+/**
+ * Erreur de validation d'un réglage, traduite (`config.errors.<code>`).
+ */
+function invalidSetting(error: InvalidSettingError, tr: Translator): string {
+  return tr.t('config.errors.invalid', {
+    label: tr.t(`config.labels.${error.key}`),
+    reason: tr.t(`config.errors.${error.code}`, error.params),
+  })
 }
 
 /* ------------------------------------------------------------------ */
@@ -217,14 +166,16 @@ async function save<K extends SettingKey>(
   const before = await settings.get(key)
   const after = await settings.set(key, value, ctx.user.id)
   if (key === 'schedule') await registerSchedules(after as BotSettings['schedule'])
+  // Relu après l'enregistrement : `/config langue` répond déjà dans la nouvelle langue.
+  const tr = await translator()
   return embedsReply([
     {
-      title: TEXT.savedTitle,
-      description: TEXT.labels[key],
+      title: tr.t('config.savedTitle'),
+      description: tr.t(`config.labels.${key}`),
       color: Colors.success,
       fields: [
-        field(TEXT.oldValue, display(key, before)),
-        field(TEXT.newValue, display(key, after)),
+        field(tr.t('config.oldValue'), display(key, before, tr), tr),
+        field(tr.t('config.newValue'), display(key, after, tr), tr),
       ],
     },
   ])
@@ -247,34 +198,38 @@ async function current<K extends SettingKey>(key: K): Promise<BotSettings[K]> {
   return (await app.container.make(SettingsService)).get(key)
 }
 
-/** Ajoute, retire ou vide une liste de textes (comparaison insensible à la casse). */
+/**
+ * Ajoute, retire ou vide une liste de textes (comparaison insensible à la casse).
+ * Renvoie le message d'erreur traduit en cas de refus.
+ */
 function editList(
   values: string[],
   action: string,
   item: string,
+  tr: Translator,
   reset: string[] = []
 ): string[] | string {
   const lower = item.toLowerCase()
   switch (action) {
-    case TEXT.actions.add:
+    case ACTIONS.add:
       return values.some((v) => v.toLowerCase() === lower) ? values : [...values, item]
-    case TEXT.actions.remove: {
+    case ACTIONS.remove: {
       const kept = values.filter((v) => v.toLowerCase() !== lower)
-      return kept.length === values.length ? TEXT.notInList(item) : kept
+      return kept.length === values.length ? tr.t('config.notInList', { value: item }) : kept
     }
-    case TEXT.actions.clear:
+    case ACTIONS.clear:
       return []
-    case TEXT.actions.reset:
+    case ACTIONS.reset:
       return [...reset]
   }
-  return TEXT.unknownSubcommand
+  return tr.t('config.unknownSubcommand')
 }
 
-type Handler = (ctx: CommandContext) => Promise<InteractionResult>
+type Handler = (ctx: CommandContext, tr: Translator) => Promise<InteractionResult>
 
 const subcommandHandlers: Record<string, Handler> = {
-  async 'voir'() {
-    return overview(await (await app.container.make(SettingsService)).all())
+  async 'voir'(_ctx, tr) {
+    return overview(await (await app.container.make(SettingsService)).all(), tr)
   },
 
   async 'salon'(ctx) {
@@ -299,32 +254,32 @@ const subcommandHandlers: Record<string, Handler> = {
     return save(ctx, 'currency', text(ctx.options.devise).toUpperCase())
   },
 
-  async 'epargne'(ctx) {
+  async 'epargne'(ctx, tr) {
     const action = text(ctx.options.action)
     let account = text(ctx.options.compte)
-    if (action !== TEXT.actions.clear && !account) return warningReply(TEXT.accountRequired)
-    if (action === TEXT.actions.add) {
+    if (action !== ACTIONS.clear && !account) return warningReply(tr.t('config.accountRequired'))
+    if (action === ACTIONS.add) {
       const found = await findAssetAccount(account)
-      if (!found) return warningReply(TEXT.accountNotFound(account))
+      if (!found) return warningReply(tr.t('config.accountNotFound', { name: account }))
       account = found
     }
-    const updated = editList(await current('savingsAccounts'), action, account)
+    const updated = editList(await current('savingsAccounts'), action, account, tr)
     if (typeof updated === 'string') return warningReply(updated)
     return save(ctx, 'savingsAccounts', updated)
   },
 
-  async 'compte-courant'(ctx) {
+  async 'compte-courant'(ctx, tr) {
     const account = text(ctx.options.compte)
-    if (!account) return warningReply(TEXT.accountRequired)
+    if (!account) return warningReply(tr.t('config.accountRequired'))
     const found = await findAssetAccount(account)
-    if (!found) return warningReply(TEXT.accountNotFound(account))
+    if (!found) return warningReply(tr.t('config.accountNotFound', { name: account }))
     return save(ctx, 'checkingAccount', found)
   },
 
-  async 'consentement'(ctx) {
+  async 'consentement'(ctx, tr) {
     if (ctx.options.aucun === 'true') return save(ctx, 'consentExpires', null)
     const date = text(ctx.options.date)
-    if (!date) return warningReply(TEXT.consentRequired)
+    if (!date) return warningReply(tr.t('config.consentRequired'))
     return save(ctx, 'consentExpires', date)
   },
 
@@ -334,22 +289,23 @@ const subcommandHandlers: Record<string, Handler> = {
     return save(ctx, 'ruleGroups', groups)
   },
 
-  async 'horaire'(ctx) {
+  async 'horaire'(ctx, tr) {
     const task = text(ctx.options.tache) as ScheduledTask
     const cron = text(ctx.options.cron).replace(/\s+/g, ' ')
-    if (!isValidCron(cron)) return warningReply(TEXT.invalidCron(cron))
+    if (!isValidCron(cron)) return warningReply(tr.t('config.invalidCron', { cron }))
     const schedule = { ...(await current('schedule')), [task]: cron }
     return save(ctx, 'schedule', schedule)
   },
 
-  async 'prefixes'(ctx) {
+  async 'prefixes'(ctx, tr) {
     const action = text(ctx.options.action)
     const prefix = text(ctx.options.prefixe)
-    if (action !== TEXT.actions.reset && !prefix) return warningReply(TEXT.prefixRequired)
+    if (action !== ACTIONS.reset && !prefix) return warningReply(tr.t('config.prefixRequired'))
     const updated = editList(
       await current('bankRawPrefixes'),
       action,
       prefix,
+      tr,
       DEFAULT_SETTINGS.bankRawPrefixes
     )
     if (typeof updated === 'string') return warningReply(updated)
@@ -361,170 +317,82 @@ const subcommandHandlers: Record<string, Handler> = {
 /* Définition                                                           */
 /* ------------------------------------------------------------------ */
 
-const choices = (entries: Record<string, string>) =>
-  Object.entries(entries).map(([value, name]) => ({ name, value }))
+/** Choix dont le libellé est traduit dans commands.json (`….choices.<valeur>`). */
+const choices = (values: readonly string[]) => values.map((value) => ({ name: value, value }))
 
-const accountOption = {
-  name: 'compte',
-  description: TEXT.options.compte,
-  type: 'string',
-  autocomplete: true,
-} as const
+const accountOption = { name: 'compte', type: 'string', autocomplete: true } as const
 
 export const commands: SlashCommand[] = [
   {
     name: 'config',
-    description: TEXT.commandDescription,
     access: 'admin',
     ephemeral: true,
     subcommands: [
-      { name: 'voir', description: TEXT.subcommands.voir },
+      { name: 'voir' },
       {
         name: 'salon',
-        description: TEXT.subcommands.salon,
         options: [
-          {
-            name: 'type',
-            description: TEXT.options.type,
-            type: 'string',
-            required: true,
-            choices: choices(TEXT.channels),
-          },
-          { name: 'salon', description: TEXT.options.salon, type: 'channel', required: true },
+          { name: 'type', type: 'string', required: true, choices: choices(CHANNEL_KEYS) },
+          { name: 'salon', type: 'channel', required: true },
         ],
       },
-      {
-        name: 'role',
-        description: TEXT.subcommands.role,
-        options: [{ name: 'role', description: TEXT.options.role, type: 'role' }],
-      },
+      { name: 'role', options: [{ name: 'role', type: 'role' }] },
       {
         name: 'seuil',
-        description: TEXT.subcommands.seuil,
-        options: [
-          {
-            name: 'montant',
-            description: TEXT.options.montant,
-            type: 'number',
-            required: true,
-            minValue: 0.01,
-          },
-        ],
+        options: [{ name: 'montant', type: 'number', required: true, minValue: 0.01 }],
       },
       {
         name: 'langue',
-        description: TEXT.subcommands.langue,
-        options: [
-          {
-            name: 'langue',
-            description: TEXT.options.langue,
-            type: 'string',
-            required: true,
-            choices: [
-              { name: 'Français', value: 'fr' },
-              { name: 'English', value: 'en' },
-            ],
-          },
-        ],
+        options: [{ name: 'langue', type: 'string', required: true, choices: choices(LOCALES) }],
       },
       {
         name: 'devise',
-        description: TEXT.subcommands.devise,
-        options: [
-          {
-            name: 'devise',
-            description: TEXT.options.devise,
-            type: 'string',
-            required: true,
-            maxLength: 3,
-          },
-        ],
+        options: [{ name: 'devise', type: 'string', required: true, maxLength: 3 }],
       },
       {
         name: 'epargne',
-        description: TEXT.subcommands.epargne,
         options: [
           {
             name: 'action',
-            description: TEXT.options.action,
             type: 'string',
             required: true,
-            choices: [TEXT.actions.add, TEXT.actions.remove, TEXT.actions.clear].map((a) => ({
-              name: a,
-              value: a,
-            })),
+            choices: choices([ACTIONS.add, ACTIONS.remove, ACTIONS.clear]),
           },
           accountOption,
         ],
       },
-      {
-        name: 'compte-courant',
-        description: TEXT.subcommands.compteCourant,
-        options: [{ ...accountOption, required: true }],
-      },
+      { name: 'compte-courant', options: [{ ...accountOption, required: true }] },
       {
         name: 'consentement',
-        description: TEXT.subcommands.consentement,
         options: [
-          { name: 'date', description: TEXT.options.date, type: 'string', maxLength: 10 },
-          { name: 'aucun', description: TEXT.options.aucun, type: 'boolean' },
+          { name: 'date', type: 'string', maxLength: 10 },
+          { name: 'aucun', type: 'boolean' },
         ],
       },
       {
         name: 'groupes',
-        description: TEXT.subcommands.groupes,
         options: [
-          {
-            name: 'type',
-            description: TEXT.options.groupe,
-            type: 'string',
-            required: true,
-            choices: choices(TEXT.ruleGroups),
-          },
-          {
-            name: 'nom',
-            description: TEXT.options.nom,
-            type: 'string',
-            required: true,
-            maxLength: 100,
-          },
+          { name: 'type', type: 'string', required: true, choices: choices(RULE_GROUP_KEYS) },
+          { name: 'nom', type: 'string', required: true, maxLength: 100 },
         ],
       },
       {
         name: 'horaire',
-        description: TEXT.subcommands.horaire,
         options: [
-          {
-            name: 'tache',
-            description: TEXT.options.tache,
-            type: 'string',
-            required: true,
-            choices: choices(TEXT.tasks),
-          },
-          {
-            name: 'cron',
-            description: TEXT.options.cron,
-            type: 'string',
-            required: true,
-            maxLength: 100,
-          },
+          { name: 'tache', type: 'string', required: true, choices: choices(SCHEDULED_TASKS) },
+          { name: 'cron', type: 'string', required: true, maxLength: 100 },
         ],
       },
       {
         name: 'prefixes',
-        description: TEXT.subcommands.prefixes,
         options: [
           {
             name: 'action',
-            description: TEXT.options.action,
             type: 'string',
             required: true,
-            choices: [TEXT.actions.add, TEXT.actions.remove, TEXT.actions.reset].map((a) => ({
-              name: a,
-              value: a,
-            })),
+            choices: choices([ACTIONS.add, ACTIONS.remove, ACTIONS.reset]),
           },
-          { name: 'prefixe', description: TEXT.options.prefixe, type: 'string', maxLength: 100 },
+          { name: 'prefixe', type: 'string', maxLength: 100 },
         ],
       },
     ],
@@ -544,12 +412,13 @@ export const commands: SlashCommand[] = [
     },
 
     async handle(ctx) {
+      const tr = await translator()
       const handler = ctx.subcommand ? subcommandHandlers[ctx.subcommand] : undefined
-      if (!handler) return warningReply(TEXT.unknownSubcommand)
+      if (!handler) return warningReply(tr.t('config.unknownSubcommand'))
       try {
-        return await handler(ctx)
+        return await handler(ctx, tr)
       } catch (error) {
-        if (error instanceof InvalidSettingError) return warningReply(error.message)
+        if (error instanceof InvalidSettingError) return warningReply(invalidSetting(error, tr))
         throw error
       }
     },

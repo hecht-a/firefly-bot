@@ -24,6 +24,7 @@ export default defineConfig({
     () => import('@adonisjs/lucid/database_provider'),
     () => import('@adonisjs/queue/queue_provider'),
     () => import('@adonisjs/cache/cache_provider'),
+    () => import('@adonisjs/i18n/i18n_provider'),
     () => import('#providers/firefly_provider'),
     {
       file: () => import('#providers/discord_provider'),

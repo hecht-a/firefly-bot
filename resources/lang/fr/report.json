@@ -1,0 +1,20 @@
+{
+  "title": "📊 Bilan {month}",
+  "income": "Revenus",
+  "expenses": "Dépenses",
+  "netSavings": "Épargne nette",
+  "savingsRate": "({rate} % des revenus)",
+  "balance": "Solde du mois",
+  "byBudget": "Par budget",
+  "noBudgetedExpense": "Aucune dépense budgétée.",
+  "topExpenses": "Top dépenses",
+  "line": "- {name} : {amount}{suffix}",
+  "byCategory": "Par catégorie",
+  "otherCategories": "- {count} autres : {amount}",
+  "trendTitle": "Tendance sur 6 mois",
+  "trendDescription": "Revenus et dépenses (barres), épargne nette (ligne).",
+  "noBudget": "(sans budget)",
+  "noCategory": "(sans catégorie)",
+  "unnamed": "(sans nom)",
+  "invalidMonth": "⚠️ Mois attendu au format `AAAA-MM`, par exemple `2026-10`."
+}

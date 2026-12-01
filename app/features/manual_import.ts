@@ -14,6 +14,7 @@ import { manualImportResultMessage } from '#embeds/manual_import'
 import { lastDays, today } from '#lib/period'
 import type { InteractionUser } from '#discord/types'
 import { Colors, type InteractionResult } from '#types/messages'
+import { translator, type Translator } from '#lib/i18n'
 
 const MINUTE_MS = 60_000
 /** Fenêtre relue après l'import pour compter les transactions créées. */
@@ -43,12 +44,13 @@ export function checkQuota(
   entries: QuotaEntry[],
   nowMs: number,
   day: string,
-  limits: QuotaLimits
+  limits: QuotaLimits,
+  tr: Translator
 ): QuotaDecision {
   const running = entries.find(
     (e) => e.status === 'running' && nowMs - e.startedAtMs < limits.staleAfterMinutes * MINUTE_MS
   )
-  if (running) return { ok: false, reason: 'Un import est déjà en cours.' }
+  if (running) return { ok: false, reason: tr.t('imports.quota.running') }
 
   const last = Math.max(0, ...entries.map((e) => e.startedAtMs))
   const waitMs = last + limits.minIntervalMinutes * MINUTE_MS - nowMs
@@ -56,7 +58,7 @@ export function checkQuota(
     const minutes = Math.ceil(waitMs / MINUTE_MS)
     return {
       ok: false,
-      reason: `Dernier import il y a moins de ${limits.minIntervalMinutes} min : réessaie dans ${minutes} min.`,
+      reason: tr.t('imports.quota.tooSoon', { interval: limits.minIntervalMinutes, minutes }),
     }
   }
 
@@ -64,7 +66,7 @@ export function checkQuota(
   if (usedToday >= limits.maxPerDay) {
     return {
       ok: false,
-      reason: `Limite de ${limits.maxPerDay} imports forcés par jour atteinte (accès bancaire limité). L’import de 21:30 reste prévu.`,
+      reason: tr.t('imports.quota.daily', { max: limits.maxPerDay }),
     }
   }
   return { ok: true, usedToday }
@@ -93,6 +95,7 @@ export default class ManualImportService {
   ): Promise<{ id: number; usedToday: number } | { reason: string }> {
     const now = DateTime.now()
     const day = today()
+    const tr = await translator()
     return db.transaction(async (trx) => {
       const recent = await ManualImport.query({ client: trx })
         .where('started_at', '>=', now.minus({ days: 1 }).toSQL()!)
@@ -101,7 +104,8 @@ export default class ManualImportService {
         recent.map((r) => ({ status: r.status, startedAtMs: r.startedAt.toMillis(), day: r.day })),
         now.toMillis(),
         day,
-        botConfig.importer
+        botConfig.importer,
+        tr
       )
       if (!decision.ok) return { reason: decision.reason }
 
@@ -134,9 +138,9 @@ export default class ManualImportService {
         error = caught.message
       } else {
         status = 'failed'
-        error = 'Erreur inattendue, détail dans les logs du bot.'
+        error = (await translator()).t('imports.manual.unexpectedError')
         const reporter = await app.container.make(ErrorReporter)
-        await reporter.report('Import forcé', caught)
+        await reporter.report('manualImport', caught)
       }
     }
 
@@ -144,7 +148,7 @@ export default class ManualImportService {
     row.merge({ status, error, createdCount: created, finishedAt: DateTime.now() })
     await row.save()
 
-    await this.notifier.send(manualImportResultMessage(row))
+    await this.notifier.send(manualImportResultMessage(row, await translator()))
 
     // Comme après l'import du soir : alertes F1 à F3 sans attendre le passage horaire.
     if (created) {

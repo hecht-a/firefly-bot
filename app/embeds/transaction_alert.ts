@@ -1,6 +1,7 @@
 import { transactionUrl } from '#config/bot'
 import { customId } from '#discord/types'
-import { clip, formatDate, formatEuro } from '#lib/format'
+import { clip } from '#lib/format'
+import type { Translator } from '#lib/i18n'
 import type { NamedRef } from '#services/firefly_catalog'
 import { chunk } from '#lib/categories'
 import type { Transaction } from '#types/firefly'
@@ -26,38 +27,46 @@ export interface AlertChoices {
 const MAX_OPTIONS = 25
 const MAX_CATEGORY_SELECTS = 2
 
-const REASON_LABELS: Record<AlertReason, string> = {
-  no_budget: 'sans budget',
-  raw_label: 'libellé brut',
-}
-
 function amountOf(transaction: Transaction): number {
   return Math.abs(Number.parseFloat(transaction.amount) || 0)
 }
 
-function baseEmbed(transaction: Transaction, color: number): Embed {
+function baseEmbed(transaction: Transaction, color: number, tr: Translator): Embed {
+  const amount = tr.money(amountOf(transaction))
   return {
-    title: clip(`💸 ${formatEuro(amountOf(transaction))} — ${transaction.description}`, 256),
+    title: clip(`💸 ${amount} — ${transaction.description}`, 256),
     url: transactionUrl(transaction.group_id),
     color,
     fields: [
-      { name: 'Montant', value: formatEuro(amountOf(transaction)), inline: true },
-      { name: 'Date', value: formatDate(transaction.date), inline: true },
-      { name: 'Destination', value: transaction.destination_name || '—', inline: true },
-      { name: 'Budget actuel', value: transaction.budget_name || 'Aucun', inline: true },
-      { name: 'Catégorie', value: transaction.category_name || 'Aucune', inline: true },
-      { name: 'Description', value: clip(transaction.description, 1024) },
+      { name: tr.t('alerts.fields.amount'), value: amount, inline: true },
+      { name: tr.t('alerts.fields.date'), value: tr.date(transaction.date), inline: true },
+      {
+        name: tr.t('alerts.fields.destination'),
+        value: transaction.destination_name || '—',
+        inline: true,
+      },
+      {
+        name: tr.t('alerts.fields.budget'),
+        value: transaction.budget_name || tr.t('alerts.fields.noBudget'),
+        inline: true,
+      },
+      {
+        name: tr.t('alerts.fields.category'),
+        value: transaction.category_name || tr.t('alerts.fields.noCategory'),
+        inline: true,
+      },
+      { name: tr.t('alerts.fields.description'), value: clip(transaction.description, 1024) },
     ],
     timestamp: transaction.date,
   }
 }
 
-function linkRow(transaction: Transaction): ComponentRow {
+function linkRow(transaction: Transaction, tr: Translator): ComponentRow {
   return [
     {
       kind: 'link',
       url: transactionUrl(transaction.group_id),
-      label: 'Voir dans Firefly',
+      label: tr.t('alerts.buttons.view'),
       emoji: '🔗',
     },
   ]
@@ -77,7 +86,8 @@ export function categorySelects(categories: NamedRef[]): NamedRef[][] {
 function actionRows(
   transaction: Transaction,
   { budgets, categories }: AlertChoices,
-  options: { disabled: boolean; placeholder?: string }
+  options: { disabled: boolean; placeholder?: string },
+  tr: Translator
 ): ComponentRow[] {
   const journalId = transaction.transaction_journal_id
   const rows: ComponentRow[] = []
@@ -87,7 +97,7 @@ function actionRows(
       {
         kind: 'select',
         customId: customId('budget', journalId),
-        placeholder: options.placeholder ?? 'Choisir un budget',
+        placeholder: options.placeholder ?? tr.t('alerts.select.budget'),
         disabled: options.disabled,
         options: budgets.slice(0, 25).map((budget) => ({
           label: budget.name,
@@ -106,8 +116,8 @@ function actionRows(
         kind: 'select',
         customId: customId('cat', journalId, index + 1),
         placeholder: options.disabled
-          ? (transaction.category_name ?? 'Sans catégorie')
-          : `Choisir une catégorie${label}`,
+          ? (transaction.category_name ?? tr.t('alerts.select.noCategory'))
+          : tr.t('alerts.select.category', { part: label }),
         disabled: options.disabled,
         options: part.map((category) => ({
           label: category.name,
@@ -121,7 +131,7 @@ function actionRows(
     {
       kind: 'button',
       customId: customId('rule', journalId),
-      label: 'Créer une règle',
+      label: tr.t('alerts.buttons.createRule'),
       style: 'primary',
       emoji: '🪄',
       disabled: options.disabled,
@@ -129,11 +139,11 @@ function actionRows(
     {
       kind: 'button',
       customId: customId('ignore', journalId),
-      label: 'Ignorer',
+      label: tr.t('alerts.buttons.ignore'),
       style: 'secondary',
       disabled: options.disabled,
     },
-    ...linkRow(transaction),
+    ...linkRow(transaction, tr),
   ])
   return rows
 }
@@ -144,25 +154,32 @@ function actionRows(
 export function pendingAlert(
   transaction: Transaction,
   choices: AlertChoices,
-  reasons: AlertReason[]
+  reasons: AlertReason[],
+  tr: Translator
 ): Message {
-  const embed = baseEmbed(transaction, Colors.pending)
+  const embed = baseEmbed(transaction, Colors.pending, tr)
   embed.description = reasons.length
-    ? `À trier : ${reasons.map((r) => REASON_LABELS[r]).join(', ')}.`
-    : 'Catégorie enregistrée ; choisis un budget pour terminer.'
+    ? tr.t('alerts.pending.toSort', {
+        reasons: reasons.map((r) => tr.t(`alerts.reasons.${r}`)).join(', '),
+      })
+    : tr.t('alerts.pending.categorySaved')
   return {
     embeds: [embed],
-    components: actionRows(transaction, choices, { disabled: false }),
+    components: actionRows(transaction, choices, { disabled: false }, tr),
   }
 }
 
 /**
  * Grosse dépense déjà propre : signalement simple, sans liste de budgets.
  */
-export function largeExpenseAlert(transaction: Transaction, threshold: number): Message {
-  const embed = baseEmbed(transaction, Colors.warning)
-  embed.description = `Dépense supérieure au seuil de ${formatEuro(threshold)}.`
-  return { embeds: [embed], components: [linkRow(transaction)] }
+export function largeExpenseAlert(
+  transaction: Transaction,
+  threshold: number,
+  tr: Translator
+): Message {
+  const embed = baseEmbed(transaction, Colors.warning, tr)
+  embed.description = tr.t('alerts.large', { threshold: tr.money(threshold) })
+  return { embeds: [embed], components: [linkRow(transaction, tr)] }
 }
 
 /**
@@ -173,28 +190,31 @@ export function resolvedAlert(
   choices: AlertChoices,
   resolution: string,
   userMention: string,
-  tone: 'success' | 'neutral'
+  tone: 'success' | 'neutral',
+  tr: Translator
 ): Message {
-  const embed = baseEmbed(transaction, tone === 'success' ? Colors.success : Colors.neutral)
-  embed.description = `✅ ${resolution} · par ${userMention}`
+  const embed = baseEmbed(transaction, tone === 'success' ? Colors.success : Colors.neutral, tr)
+  embed.description = tr.t('alerts.resolved', { resolution, user: userMention })
   return {
     embeds: [embed],
-    components: actionRows(transaction, choices, {
-      disabled: true,
-      placeholder: transaction.budget_name ?? 'Traitée',
-    }),
+    components: actionRows(
+      transaction,
+      choices,
+      { disabled: true, placeholder: transaction.budget_name ?? tr.t('alerts.select.handled') },
+      tr
+    ),
   }
 }
 
 /**
  * Transaction supprimée dans Firefly entre-temps.
  */
-export function deletedAlert(resolution: string, userMention: string): Message {
+export function deletedAlert(resolution: string, userMention: string, tr: Translator): Message {
   return {
     embeds: [
       {
-        title: 'Transaction introuvable',
-        description: `La transaction n’existe plus dans Firefly.\n${resolution} · par ${userMention}`,
+        title: tr.t('alerts.deleted.title'),
+        description: tr.t('alerts.deleted.description', { resolution, user: userMention }),
         color: Colors.neutral,
       },
     ],

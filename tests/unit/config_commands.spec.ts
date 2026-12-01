@@ -11,6 +11,10 @@ import { DEFAULT_SETTINGS } from '#settings/schema'
 import { SCHEDULE_IDS } from '#services/schedules'
 import { Colors, type InteractionResult } from '#types/messages'
 import type { CommandContext, SlashCommand } from '#discord/types'
+import { createTranslator } from '#lib/i18n'
+
+/** Messages en français (langue par défaut), comme en production sans réglage. */
+const fr = () => createTranslator('fr')
 
 const user = { id: '100000000000000002', mention: '<@100000000000000002>' }
 
@@ -171,10 +175,10 @@ test.group('/config', (group) => {
   })
 
   test('cron lisible', ({ assert }) => {
-    assert.equal(describeCron('12 10 * * 0'), 'chaque dimanche à 10:12')
-    assert.equal(describeCron('7 * * * *'), 'toutes les heures à la minute 7')
-    assert.equal(describeCron('40 8 1 * *'), 'le 1 de chaque mois à 08:40')
-    assert.equal(describeCron('0 9 * * *'), 'tous les jours à 09:00')
+    assert.equal(describeCron('12 10 * * 0', fr()), 'chaque dimanche à 10:12')
+    assert.equal(describeCron('7 * * * *', fr()), 'toutes les heures à la minute 7')
+    assert.equal(describeCron('40 8 1 * *', fr()), 'le 1 de chaque mois à 08:40')
+    assert.equal(describeCron('0 9 * * *', fr()), 'tous les jours à 09:00')
   })
 })
 
@@ -226,7 +230,7 @@ test.group('/categorie', (group) => {
 
   test('liste : dépenses par budget puis revenus', async ({ assert }) => {
     const repository = await app.container.make(CategoryRepository)
-    const lines = listLines((await repository.load()).categories)
+    const lines = listLines((await repository.load()).categories, fr())
     assert.equal(lines[0], '__Courses__')
     assert.include(lines.join('\n'), '__Revenus__')
     const result = await run(categorie, 'liste')

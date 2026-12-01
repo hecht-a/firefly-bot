@@ -1,0 +1,45 @@
+{
+  "modal": {
+    "title": "Create a rule",
+    "name": "Merchant’s clean name",
+    "budget": "Budget (empty = none)",
+    "budgetPlaceholder": "Name of a Firefly budget",
+    "category": "Category (empty = none)",
+    "categoryPlaceholder": "E.g. Groceries, Fuel, Streaming…",
+    "keyword": "Keyword of the raw label"
+  },
+  "validation": {
+    "fields": {
+      "name": "Clean name",
+      "budget": "Budget",
+      "category": "Category",
+      "keyword": "Keyword"
+    },
+    "messages": {
+      "required": "{field}: required field",
+      "string": "{field}: text expected",
+      "minLength": "{field}: at least {min} characters",
+      "maxLength": "{field}: at most {max} characters"
+    }
+  },
+  "errors": {
+    "invalidForm": "⚠️ Invalid form:\n{errors}",
+    "unknownBudget": "⚠️ Unknown budget “{budget}”. Active budgets: {names}",
+    "unknownCategory": "⚠️ Unknown category “{category}”. Categories: {names}",
+    "missingGroup": "⚠️ Rule group “{title}” not found in Firefly"
+  },
+  "resolution": {
+    "rule": "Rule “{name}”{budget}{category}",
+    "budget": " · Budget: {budget}",
+    "category": " · Category: {category}"
+  },
+  "summary": {
+    "created": "created",
+    "existing": "already existing",
+    "category": " (category {category})",
+    "labels": "✅ Rename rule “{name}”{category} {state} and applied.",
+    "budget": "✅ Budget rule “{budget}” {state} and applied.",
+    "alreadyHandled": "The alert had already been handled.",
+    "appliedDays": "Applied to the last {days} days."
+  }
+}

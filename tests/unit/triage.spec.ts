@@ -5,6 +5,10 @@ import { triageMessage } from '#embeds/triage'
 import { FireflyClient } from '#services/firefly_client'
 import { FireflyCatalog } from '#services/firefly_catalog'
 import type { Transaction } from '#types/firefly'
+import { createTranslator } from '#lib/i18n'
+
+/** Messages en français (langue par défaut), comme en production sans réglage. */
+const fr = () => createTranslator('fr')
 
 let nextId = 1
 
@@ -50,14 +54,17 @@ test.group('triage / commerçants récurrents', () => {
 
 test.group('triage / message', () => {
   test('rien à trier', ({ assert }) => {
-    const message = triageMessage({
-      days: 60,
-      since: '2026-09-28',
-      noBudget: [],
-      raw: [],
-      unknown: [],
-      suggestions: [],
-    })
+    const message = triageMessage(
+      {
+        days: 60,
+        since: '2026-09-28',
+        noBudget: [],
+        raw: [],
+        unknown: [],
+        suggestions: [],
+      },
+      fr()
+    )
     assert.equal(message.channel, 'finances')
     assert.equal(message.embeds[0].title, '🧹 Firefly : rien à trier')
     assert.isUndefined(message.components)
@@ -65,14 +72,17 @@ test.group('triage / message', () => {
 
   test('une transaction sans budget et brute ne compte qu’une fois', ({ assert }) => {
     const both = tx({ budget_id: null, description: 'PAIEMENT PAR CARTE X3531 LIDL 01/11' })
-    const message = triageMessage({
-      days: 60,
-      since: '2026-09-28',
-      noBudget: [both],
-      raw: [both],
-      unknown: [],
-      suggestions: [{ keyword: 'LIDL', count: 2, total: 20 }],
-    })
+    const message = triageMessage(
+      {
+        days: 60,
+        since: '2026-09-28',
+        noBudget: [both],
+        raw: [both],
+        unknown: [],
+        suggestions: [{ keyword: 'LIDL', count: 2, total: 20 }],
+      },
+      fr()
+    )
     assert.equal(message.embeds[0].title, '🧹 Firefly : 1 transaction(s) à trier')
     const [buttons, links] = message.components!
     assert.deepEqual(
@@ -91,14 +101,17 @@ test.group('triage / message', () => {
       count: 2,
       total: 4,
     }))
-    const message = triageMessage({
-      days: 60,
-      since: '2026-09-28',
-      noBudget: [tx({ budget_id: null })],
-      raw: [],
-      unknown: [],
-      suggestions,
-    })
+    const message = triageMessage(
+      {
+        days: 60,
+        since: '2026-09-28',
+        noBudget: [tx({ budget_id: null })],
+        raw: [],
+        unknown: [],
+        suggestions,
+      },
+      fr()
+    )
     const rows = message.components!
     assert.lengthOf(rows, 5)
     assert.equal(rows.slice(0, 4).flat().length, 20)

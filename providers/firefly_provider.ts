@@ -8,6 +8,7 @@ import { Colors } from '#types/messages'
 import { transition } from '#services/firefly_availability'
 import { ImporterClient } from '#services/importer_client'
 import { SettingsService } from '#services/settings_service'
+import { translator } from '#lib/i18n'
 
 /**
  * Services disponibles dans tous les environnements (serveur, Ace, tests) :
@@ -61,31 +62,33 @@ export default class FireflyProvider {
           .catch((err) => logger.error({ err }, 'suivi de disponibilité Firefly en échec'))
       }
       client.on('unavailable', (error) => {
-        onTransition('down', () =>
-          notifier.log({
+        onTransition('down', async () => {
+          const tr = await translator()
+          await notifier.log({
             embeds: [
               {
-                title: '🔌 Firefly injoignable',
-                description: `${error.message}\nLe bot réessaie automatiquement ; prochain message au retour de Firefly.`,
+                title: tr.t('logs.fireflyDown.title'),
+                description: tr.t('logs.fireflyDown.description', { error: error.message }),
                 color: Colors.error,
                 timestamp: new Date().toISOString(),
               },
             ],
           })
-        )
+        })
       })
       client.on('recovered', () => {
-        onTransition('up', () =>
-          notifier.log({
+        onTransition('up', async () => {
+          const tr = await translator()
+          await notifier.log({
             embeds: [
               {
-                title: '✅ Firefly de nouveau joignable',
+                title: tr.t('logs.fireflyUp.title'),
                 color: Colors.success,
                 timestamp: new Date().toISOString(),
               },
             ],
           })
-        )
+        })
       })
       return client
     })

@@ -1,0 +1,66 @@
+{
+  "savedTitle": "✅ Setting saved",
+  "oldValue": "Previous value",
+  "newValue": "New value",
+  "overviewTitle": "⚙️ Bot settings",
+  "none": "None",
+  "adminsOnly": "None (admins only)",
+  "noReminder": "No reminder",
+  "unknownSubcommand": "Unknown subcommand.",
+  "accountNotFound": "Asset account “{name}” not found in Firefly.",
+  "accountRequired": "Specify an account.",
+  "prefixRequired": "Specify a prefix.",
+  "consentRequired": "Specify a date (YYYY-MM-DD) or `none: True` to disable the reminder.",
+  "invalidCron": "Invalid cron expression: `{cron}`. 5 fields expected (minute hour day month weekday), e.g. `12 10 * * 0`.",
+  "notInList": "“{value}” is not in the list.",
+  "labels": {
+    "channels": "Channels",
+    "actorRoleId": "Authorized role",
+    "alertThreshold": "Large expense threshold",
+    "currency": "Currency",
+    "locale": "Language",
+    "savingsAccounts": "Savings accounts",
+    "checkingAccount": "Checking account",
+    "consentExpires": "Bank consent end date",
+    "ruleGroups": "Rule groups",
+    "schedule": "Schedule",
+    "bankRawPrefixes": "Bank label prefixes"
+  },
+  "channels": {
+    "finances": "Finances",
+    "reports": "Reports",
+    "logs": "Logs"
+  },
+  "ruleGroups": {
+    "labels": "Labels",
+    "budgets": "Budgets",
+    "categories": "Categories"
+  },
+  "tasks": {
+    "check": "Transaction check",
+    "triage": "Weekly sorting",
+    "monthlyReport": "Monthly report",
+    "consentReminder": "Consent reminder"
+  },
+  "cron": {
+    "hourly": "every hour at minute {minute}",
+    "daily": "every day at {time}",
+    "weekly": "every {day} at {time}",
+    "monthly": "on day {day} of every month at {time}",
+    "custom": "custom"
+  },
+  "errors": {
+    "invalid": "{label}: {reason}",
+    "locale": "possible values: {values}",
+    "currency": "3-letter ISO code expected (EUR)",
+    "object": "object expected",
+    "snowflake": "Discord identifier expected",
+    "stringList": "list of texts expected",
+    "positiveAmount": "positive amount expected",
+    "accountName": "account name expected",
+    "isoDate": "YYYY-MM-DD date expected",
+    "ruleGroups": "names of the labels, budgets, categories groups expected",
+    "cron": "5-field cron expression expected for each task",
+    "unknown": "unknown setting"
+  }
+}

@@ -18,6 +18,7 @@ import { CategoryRepository } from '#services/category_repository'
 import { orderExpenseCategories } from '#lib/categories'
 import { customId, type ComponentContext, type ComponentHandler } from '#discord/types'
 import { Colors, type InteractionResult, type Modal } from '#types/messages'
+import { translator, type Translator } from '#lib/i18n'
 
 /** Fenêtre d'application des règles créées depuis le tri. */
 const TRIAGE_WINDOW_DAYS = 120
@@ -28,7 +29,8 @@ const FIELD = { name: 'name', budget: 'budget', category: 'category', keyword: '
  */
 export async function ruleModal(
   id: string,
-  defaults: { keyword: string; budget?: string | null }
+  defaults: { keyword: string; budget?: string | null },
+  tr: Translator
 ): Promise<Modal> {
   const catalog = await app.container.make(FireflyCatalog)
   // Pas d'appel réseau ici (modal à ouvrir en moins de 3 s) : cache seulement,
@@ -40,32 +42,32 @@ export async function ruleModal(
   const budgets = (cached ?? []).map((b) => b.name).join(', ')
   return {
     customId: id,
-    title: 'Créer une règle',
+    title: tr.t('rules.modal.title'),
     inputs: [
       {
         customId: FIELD.name,
-        label: 'Nom propre du commerçant',
+        label: tr.t('rules.modal.name'),
         value: clip(suggestMerchantName(defaults.keyword), 60),
         maxLength: 60,
       },
       {
         customId: FIELD.budget,
-        label: 'Budget (vide = aucun)',
+        label: tr.t('rules.modal.budget'),
         value: defaults.budget ?? undefined,
-        placeholder: clip(budgets || 'Nom d’un budget Firefly', 100),
+        placeholder: clip(budgets || tr.t('rules.modal.budgetPlaceholder'), 100),
         required: false,
         maxLength: 100,
       },
       {
         customId: FIELD.category,
-        label: 'Catégorie (vide = aucune)',
-        placeholder: 'Ex. Alimentation, Carburant, Streaming…',
+        label: tr.t('rules.modal.category'),
+        placeholder: tr.t('rules.modal.categoryPlaceholder'),
         required: false,
         maxLength: 100,
       },
       {
         customId: FIELD.keyword,
-        label: 'Mot-clé du libellé brut',
+        label: tr.t('rules.modal.keyword'),
         value: clip(defaults.keyword, 90),
         maxLength: 90,
       },
@@ -87,14 +89,22 @@ type ParsedFields = {
 /**
  * Valide le modal et résout le budget ; renvoie une réponse d'erreur sinon.
  */
-async function parseFields(ctx: ComponentContext): Promise<ParsedFields | InteractionResult> {
+async function parseFields(
+  ctx: ComponentContext,
+  tr: Translator
+): Promise<ParsedFields | InteractionResult> {
   let data: { name: string; budget?: string; category?: string; keyword: string }
   try {
-    data = await ruleModalValidator.validate(normalizeModalFields(ctx.fields))
+    data = await ruleModalValidator.validate(normalizeModalFields(ctx.fields), {
+      messagesProvider: tr.i18n.createMessagesProvider('rules.validation'),
+    })
   } catch (error) {
     if (error instanceof vineErrors.E_VALIDATION_ERROR) {
       const messages = (error.messages as { message: string }[]).map((m) => `• ${m.message}`)
-      return ephemeral(`⚠️ Formulaire invalide :\n${messages.join('\n')}`, Colors.warning)
+      return ephemeral(
+        tr.t('rules.errors.invalidForm', { errors: messages.join('\n') }),
+        Colors.warning
+      )
     }
     throw error
   }
@@ -107,7 +117,7 @@ async function parseFields(ctx: ComponentContext): Promise<ParsedFields | Intera
     if (!budget) {
       const names = (await catalog.activeBudgets()).map((b) => b.name).join(', ')
       return ephemeral(
-        `⚠️ Budget « ${data.budget} » inconnu. Budgets actifs : ${names}`,
+        tr.t('rules.errors.unknownBudget', { budget: data.budget, names }),
         Colors.warning
       )
     }
@@ -123,7 +133,7 @@ async function parseFields(ctx: ComponentContext): Promise<ParsedFields | Intera
         .map((c) => c.name)
         .join(', ')
       return ephemeral(
-        clip(`⚠️ Catégorie « ${data.category} » inconnue. Catégories : ${names}`, 1900),
+        clip(tr.t('rules.errors.unknownCategory', { category: data.category, names }), 1900),
         Colors.warning
       )
     }
@@ -133,21 +143,30 @@ async function parseFields(ctx: ComponentContext): Promise<ParsedFields | Intera
   return { name: data.name, budget: budgetName, category: categoryName, keyword: data.keyword }
 }
 
-function resolutionText(fields: ParsedFields): string {
-  const budget = fields.budget ? ` · Budget : ${fields.budget}` : ''
-  const category = fields.category ? ` · Catégorie : ${fields.category}` : ''
-  return `Règle « ${fields.name} »${budget}${category}`
+function resolutionText(fields: ParsedFields, tr: Translator): string {
+  const budget = fields.budget ? tr.t('rules.resolution.budget', { budget: fields.budget }) : ''
+  const category = fields.category
+    ? tr.t('rules.resolution.category', { category: fields.category })
+    : ''
+  return tr.t('rules.resolution.rule', { name: fields.name, budget, category })
 }
 
-function summary(fields: ParsedFields, rules: CreatedRules): string {
-  const state = (created: boolean) => (created ? 'créée' : 'déjà existante')
-  const category = fields.category ? ` (catégorie ${fields.category})` : ''
+function summary(fields: ParsedFields, rules: CreatedRules, tr: Translator): string {
+  const state = (created: boolean) =>
+    tr.t(created ? 'rules.summary.created' : 'rules.summary.existing')
+  const category = fields.category
+    ? tr.t('rules.summary.category', { category: fields.category })
+    : ''
   const lines = [
-    `✅ Règle de renommage « ${fields.name} »${category} ${state(rules.labelsCreated)} et appliquée.`,
+    tr.t('rules.summary.labels', {
+      name: fields.name,
+      category,
+      state: state(rules.labelsCreated),
+    }),
   ]
   if (fields.budget) {
     lines.push(
-      `✅ Règle de budget « ${fields.budget} » ${state(rules.budgetsCreated)} et appliquée.`
+      tr.t('rules.summary.budget', { budget: fields.budget, state: state(rules.budgetsCreated) })
     )
   }
   return lines.join('\n')
@@ -159,7 +178,8 @@ function summary(fields: ParsedFields, rules: CreatedRules): string {
 async function createRules(
   fields: ParsedFields,
   rawDescription: string | undefined,
-  applyOn: { start: string; end: string }
+  applyOn: { start: string; end: string },
+  tr: Translator
 ): Promise<CreatedRules | InteractionResult> {
   const creator = await app.container.make(RuleCreator)
   try {
@@ -173,7 +193,7 @@ async function createRules(
     })
   } catch (error) {
     if (error instanceof MissingRuleGroupError)
-      return ephemeral(`⚠️ ${error.message}`, Colors.warning)
+      return ephemeral(tr.t('rules.errors.missingGroup', { title: error.title }), Colors.warning)
     throw error
   }
 }
@@ -192,6 +212,7 @@ export const handlers: ComponentHandler[] = [
     defer: 'none',
     async handle(ctx) {
       const journalId = ctx.args[0]
+      const tr = await translator()
       // Libellé enregistré avec l'alerte : pas d'appel à Firefly avant le modal.
       const alert = await AlertMessage.findBy('journal_id', journalId)
       let description = alert?.description ?? null
@@ -200,16 +221,17 @@ export const handlers: ComponentHandler[] = [
         // Alerte antérieure à cet enregistrement : relecture sans retry.
         const firefly = await app.container.make(FireflyClient)
         const transaction = await firefly.getJournal(journalId, { retry: false, timeoutMs: 2000 })
-        if (!transaction) return ephemeral('Transaction introuvable dans Firefly (supprimée ?).')
+        if (!transaction) return ephemeral(tr.t('alerts.errors.transactionGone'))
         description = transaction.description
         budget = transaction.budget_name
       }
       return {
         type: 'modal',
-        modal: await ruleModal(customId('rulem', journalId), {
-          keyword: extractMerchant(description),
-          budget,
-        }),
+        modal: await ruleModal(
+          customId('rulem', journalId),
+          { keyword: extractMerchant(description), budget },
+          tr
+        ),
       }
     },
   },
@@ -223,25 +245,28 @@ export const handlers: ComponentHandler[] = [
     defer: 'update',
     async handle(ctx) {
       const journalId = ctx.args[0]
-      const fields = await parseFields(ctx)
+      const tr = await translator()
+      const fields = await parseFields(ctx, tr)
       if (isResult(fields)) return fields
 
       const firefly = await app.container.make(FireflyClient)
       const transaction = await firefly.getJournal(journalId)
-      if (!transaction) return ephemeral('Transaction introuvable dans Firefly (supprimée ?).')
+      if (!transaction) return ephemeral(tr.t('alerts.errors.transactionGone'))
 
       const day = transaction.date.slice(0, 10)
-      const rules = await createRules(fields, transaction.description, {
-        start: addDays(day, -1),
-        end: addDays(day, 1),
-      })
+      const rules = await createRules(
+        fields,
+        transaction.description,
+        { start: addDays(day, -1), end: addDays(day, 1) },
+        tr
+      )
       if (isResult(rules)) return rules
 
-      const resolution = resolutionText(fields)
+      const resolution = resolutionText(fields, tr)
       const claimed = await AlertMessage.claim(journalId, 'handled', ctx.user.id, resolution)
       if (!claimed) {
         return ephemeral(
-          `${summary(fields, rules)}\nL’alerte avait déjà été traitée.`,
+          `${summary(fields, rules, tr)}\n${tr.t('rules.summary.alreadyHandled')}`,
           Colors.success
         )
       }
@@ -264,7 +289,11 @@ export const handlers: ComponentHandler[] = [
       const keyword = ctx.args.join(':')
       return {
         type: 'modal',
-        modal: await ruleModal(customId('trulem', keywordForId(keyword)), { keyword }),
+        modal: await ruleModal(
+          customId('trulem', keywordForId(keyword)),
+          { keyword },
+          await translator()
+        ),
       }
     },
   },
@@ -277,12 +306,13 @@ export const handlers: ComponentHandler[] = [
     kind: 'modal',
     defer: 'reply',
     async handle(ctx) {
-      const fields = await parseFields(ctx)
+      const tr = await translator()
+      const fields = await parseFields(ctx, tr)
       if (isResult(fields)) return fields
-      const rules = await createRules(fields, undefined, lastDays(TRIAGE_WINDOW_DAYS))
+      const rules = await createRules(fields, undefined, lastDays(TRIAGE_WINDOW_DAYS), tr)
       if (isResult(rules)) return rules
       return ephemeral(
-        `${summary(fields, rules)}\nAppliquées aux ${TRIAGE_WINDOW_DAYS} derniers jours.`,
+        `${summary(fields, rules, tr)}\n${tr.t('rules.summary.appliedDays', { days: TRIAGE_WINDOW_DAYS })}`,
         Colors.success
       )
     },

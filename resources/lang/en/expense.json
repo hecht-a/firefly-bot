@@ -1,0 +1,16 @@
+{
+  "errors": {
+    "amount": "The amount must be positive.",
+    "description": "The description is required.",
+    "noCheckingAccount": "No checking account configured: use /config checking-account.",
+    "accountNotFound": "Account “{account}” not found in Firefly: check /config checking-account.",
+    "budgetNotFound": "Budget “{budget}” not found.",
+    "duplicate": "This expense already exists in Firefly (duplicate detected), nothing was created."
+  },
+  "created": {
+    "title": "✅ Expense created: {amount}",
+    "account": "Account",
+    "budget": "Budget",
+    "noBudget": "None"
+  }
+}

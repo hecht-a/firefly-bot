@@ -1,0 +1,32 @@
+{
+  "nightly": {
+    "noDetails": "Aucun détail (l’importeur n’a pas terminé).",
+    "failedTitle": "❌ Import Firefly KO",
+    "created": "Créées",
+    "duplicates": "Doublons",
+    "exitCode": "Code de sortie",
+    "footer": "Journal complet : /var/log/firefly-import.log",
+    "successTitle": "📥 Firefly : {count} nouvelle(s) transaction(s)",
+    "successDescription": "{count} doublon(s) ignoré(s)"
+  },
+  "quota": {
+    "running": "Un import est déjà en cours.",
+    "tooSoon": "Dernier import il y a moins de {interval} min : réessaie dans {minutes} min.",
+    "daily": "Limite de {max} imports forcés par jour atteinte (accès bancaire limité). L’import de 21:30 reste prévu."
+  },
+  "manual": {
+    "disabled": "Import forcé désactivé : définis IMPORTER_SECRET (et CAN_POST_AUTOIMPORT côté data importer).",
+    "started": "📥 Import lancé ({used}/{max} aujourd’hui). Résultat dans {channel} d’ici quelques minutes.",
+    "unexpectedError": "Erreur inattendue, détail dans les logs du bot.",
+    "requestedBy": "Lancé par {user}",
+    "duration": "{seconds} s",
+    "title": "📥 Import forcé",
+    "doneUnknownCount": "Import terminé. Nombre de nouvelles transactions inconnu (Firefly n’a pas répondu).",
+    "doneNothing": "Import terminé : aucune nouvelle transaction.",
+    "doneCount": "Import terminé : **{count}** nouvelle(s) transaction(s). Les alertes suivent dans #finances.",
+    "unknownTitle": "📥 Import forcé : résultat inconnu",
+    "unknownDescription": "Le data importer n’a pas répondu à temps ; l’import continue peut-être.\nLes nouvelles transactions arriveront quand même par le webhook.",
+    "failedTitle": "📥 Import forcé KO",
+    "unknownError": "Erreur inconnue"
+  }
+}

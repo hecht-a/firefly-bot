@@ -1,4 +1,4 @@
-import { formatEuro, formatMonth } from '#lib/format'
+import type { Translator } from '#lib/i18n'
 import { Colors, type FileAttachment, type Message } from '#types/messages'
 import type { Report } from '#features/monthly_report'
 
@@ -7,17 +7,21 @@ import type { Report } from '#features/monthly_report'
  */
 export function monthlyReportMessage(
   report: Report,
+  tr: Translator,
   charts: {
     donut?: FileAttachment | null
     trend?: FileAttachment | null
     categories?: FileAttachment | null
   } = {}
 ): Message {
-  const savingsRate = report.savingsRate === null ? '' : ` (${report.savingsRate} % des revenus)`
-  const budgets = report.budgets
-    .map((b) => `- ${b.name} : ${formatEuro(b.amount)}${b.delta}`)
-    .join('\n')
-  const top = report.topExpenses.map((r) => `- ${r.name} : ${formatEuro(r.amount)}`).join('\n')
+  const savingsRate =
+    report.savingsRate === null
+      ? ''
+      : ` ${tr.t('report.savingsRate', { rate: String(report.savingsRate) })}`
+  const line = (name: string, amount: number, suffix = '') =>
+    tr.t('report.line', { name, amount: tr.money(amount), suffix })
+  const budgets = report.budgets.map((b) => line(b.name, b.amount, b.delta)).join('\n')
+  const top = report.topExpenses.map((r) => line(r.name, r.amount)).join('\n')
 
   const files = [charts.donut, charts.trend, charts.categories].filter((f): f is FileAttachment =>
     Boolean(f)
@@ -26,23 +30,23 @@ export function monthlyReportMessage(
     files: files.length ? files : undefined,
     embeds: [
       {
-        title: `📊 Bilan ${formatMonth(report.month)}`,
+        title: tr.t('report.title', { month: tr.month(report.month) }),
         color: Colors.report,
         fields: [
-          { name: 'Revenus', value: formatEuro(report.income), inline: true },
+          { name: tr.t('report.income'), value: tr.money(report.income), inline: true },
           {
-            name: 'Dépenses',
-            value: `${formatEuro(report.expenses)}${report.expensesDelta}`,
+            name: tr.t('report.expenses'),
+            value: `${tr.money(report.expenses)}${report.expensesDelta}`,
             inline: true,
           },
           {
-            name: 'Épargne nette',
-            value: `${formatEuro(report.savings)}${savingsRate}`,
+            name: tr.t('report.netSavings'),
+            value: `${tr.money(report.savings)}${savingsRate}`,
             inline: true,
           },
-          { name: 'Solde du mois', value: `**${formatEuro(report.balance)}**` },
-          { name: 'Par budget', value: budgets || 'Aucune dépense budgétée.' },
-          ...(top ? [{ name: 'Top dépenses', value: top }] : []),
+          { name: tr.t('report.balance'), value: `**${tr.money(report.balance)}**` },
+          { name: tr.t('report.byBudget'), value: budgets || tr.t('report.noBudgetedExpense') },
+          ...(top ? [{ name: tr.t('report.topExpenses'), value: top }] : []),
         ],
         // Répartition des dépenses du mois par budget
         image: charts.donut?.name,
@@ -53,8 +57,8 @@ export function monthlyReportMessage(
       ...(report.categories.length
         ? [
             {
-              title: 'Par catégorie',
-              description: categoryLines(report),
+              title: tr.t('report.byCategory'),
+              description: categoryLines(report, tr),
               color: Colors.report,
               image: charts.categories?.name,
             },
@@ -63,8 +67,8 @@ export function monthlyReportMessage(
       ...(charts.trend
         ? [
             {
-              title: 'Tendance sur 6 mois',
-              description: 'Revenus et dépenses (barres), épargne nette (ligne).',
+              title: tr.t('report.trendTitle'),
+              description: tr.t('report.trendDescription'),
               color: Colors.report,
               image: charts.trend.name,
             },
@@ -77,13 +81,15 @@ export function monthlyReportMessage(
 /** Au-delà, les plus petites catégories sont regroupées en une ligne. */
 const CATEGORY_LINES = 15
 
-function categoryLines(report: Report): string {
+function categoryLines(report: Report, tr: Translator): string {
   const shown = report.categories.slice(0, CATEGORY_LINES)
   const rest = report.categories.slice(CATEGORY_LINES)
-  const lines = shown.map((c) => `- ${c.name} : ${formatEuro(c.amount)}${c.delta}`)
+  const lines = shown.map((c) =>
+    tr.t('report.line', { name: c.name, amount: tr.money(c.amount), suffix: c.delta })
+  )
   if (rest.length) {
     const total = rest.reduce((sum, c) => sum + c.amount, 0)
-    lines.push(`- ${rest.length} autres : ${formatEuro(total)}`)
+    lines.push(tr.t('report.otherCategories', { count: rest.length, amount: tr.money(total) }))
   }
   return lines.join('\n')
 }

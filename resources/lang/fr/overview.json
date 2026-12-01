@@ -1,0 +1,10 @@
+{
+  "balances": {
+    "title": "🏦 Soldes",
+    "accounts": "Comptes",
+    "noAccount": "Aucun compte",
+    "liabilities": "Passifs",
+    "netWorth": "Patrimoine net",
+    "chartFooter": "Patrimoine net sur {months} mois"
+  }
+}

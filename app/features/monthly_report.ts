@@ -9,6 +9,7 @@ import { chartAttachment } from '#charts/renderer'
 import { expensesDonutConfig, trendChartConfig, type TrendPoint } from '#charts/report'
 import type { InsightEntry, Transaction } from '#types/firefly'
 import type { OutgoingMessage } from '#types/messages'
+import { translator, type Translator } from '#lib/i18n'
 
 /**
  * Calcul repris à l'identique de `firefly-notify.py report` (docs/legacy).
@@ -56,9 +57,6 @@ export interface Report {
   topExpenses: InsightRow[]
 }
 
-export const NO_BUDGET_LABEL = '(sans budget)'
-export const NO_CATEGORY_LABEL = '(sans catégorie)'
-
 /** Profondeur du graphique de tendance du rapport, en mois. */
 const TREND_MONTHS = 6
 const TOP_COUNT = 5
@@ -76,9 +74,9 @@ export function pyRound(value: number): number {
 /**
  * Lignes `/insight/*` → montants positifs, comme `insight()` du script.
  */
-export function toInsightRows(entries: InsightEntry[]): InsightRow[] {
+export function toInsightRows(entries: InsightEntry[], tr: Translator): InsightRow[] {
   return entries.map((entry) => ({
-    name: entry.name || '(sans nom)',
+    name: entry.name || tr.t('report.unnamed'),
     amount: Math.abs(Number(entry.difference_float) || 0),
   }))
 }
@@ -90,11 +88,11 @@ export function sumRows(rows: InsightRow[]): number {
 /**
  * Évolution affichée : vide sans valeur précédente, « (=) » si 0 %.
  */
-export function delta(current: number, previous: number | undefined): string {
+export function delta(current: number, previous: number | undefined, tr: Translator): string {
   if (!previous) return ''
   const change = pyRound(((current - previous) / previous) * 100)
   if (change === 0) return ' (=)'
-  return ` (${change > 0 ? '+' : ''}${change} %)`
+  return ` (${tr.signedPercent(change)})`
 }
 
 /**
@@ -128,7 +126,7 @@ export function computeSavings(
 /**
  * Rapport à partir des données brutes (fonction pure, testable).
  */
-export function computeReport(input: ReportInput): Report {
+export function computeReport(input: ReportInput, tr: Translator): Report {
   const income = sumRows(input.income)
   const expenses = sumRows(input.expenses)
   const previousExpenses = sumRows(input.previousExpenses)
@@ -136,25 +134,29 @@ export function computeReport(input: ReportInput): Report {
   // dict Python : une entrée par nom, la dernière l'emporte.
   const budgets = new Map(input.budgets.map((r) => [r.name, r.amount]))
   const noBudget = sumRows(input.noBudget)
-  if (noBudget) budgets.set(NO_BUDGET_LABEL, noBudget)
+  if (noBudget) budgets.set(tr.t('report.noBudget'), noBudget)
   const previousBudgets = new Map(input.previousBudgets.map((r) => [r.name, r.amount]))
 
   return {
     month: input.month,
     income,
     expenses,
-    expensesDelta: delta(expenses, previousExpenses),
+    expensesDelta: delta(expenses, previousExpenses, tr),
     savings: input.savings,
     savingsRate: income ? pyRound((input.savings / income) * 100) : null,
     balance: income - expenses,
     budgets: [...budgets.entries()]
       .sort((a, b) => b[1] - a[1])
-      .map(([name, amount]) => ({ name, amount, delta: delta(amount, previousBudgets.get(name)) })),
+      .map(([name, amount]) => ({
+        name,
+        amount,
+        delta: delta(amount, previousBudgets.get(name), tr),
+      })),
     categories: breakdown(
       input.categories ?? [],
       input.noCategory ?? [],
       input.previousCategories ?? [],
-      NO_CATEGORY_LABEL
+      tr
     ),
     topExpenses: [...input.expenseAccounts].sort((a, b) => b.amount - a.amount).slice(0, TOP_COUNT),
   }
@@ -167,15 +169,15 @@ function breakdown(
   rows: InsightRow[],
   missing: InsightRow[],
   previous: InsightRow[],
-  missingLabel: string
+  tr: Translator
 ): BudgetLine[] {
   const current = new Map(rows.map((r) => [r.name, r.amount]))
   const missingTotal = sumRows(missing)
-  if (missingTotal) current.set(missingLabel, missingTotal)
+  if (missingTotal) current.set(tr.t('report.noCategory'), missingTotal)
   const before = new Map(previous.map((r) => [r.name, r.amount]))
   return [...current.entries()]
     .sort((a, b) => b[1] - a[1])
-    .map(([name, amount]) => ({ name, amount, delta: delta(amount, before.get(name)) }))
+    .map(([name, amount]) => ({ name, amount, delta: delta(amount, before.get(name), tr) }))
 }
 
 /**
@@ -191,17 +193,18 @@ export default class MonthlyReport {
 
   /** `month` au format AAAA-MM. */
   async build(month: string): Promise<OutgoingMessage> {
-    const report = await this.compute(month)
+    const tr = await translator()
+    const report = await this.compute(month, tr)
     const [donut, categoryDonut, trend] = await Promise.all([
-      chartAttachment(`depenses-${month}.png`, expensesDonutConfig(report.budgets)),
-      chartAttachment(`categories-${month}.png`, expensesDonutConfig(report.categories)),
-      this.trend(month).then((points) =>
-        chartAttachment(`tendance-${month}.png`, trendChartConfig(points))
+      chartAttachment(`depenses-${month}.png`, expensesDonutConfig(report.budgets, tr)),
+      chartAttachment(`categories-${month}.png`, expensesDonutConfig(report.categories, tr)),
+      this.trend(month, tr).then((points) =>
+        chartAttachment(`tendance-${month}.png`, trendChartConfig(points, tr))
       ),
     ])
     return {
       channel: 'reports',
-      ...monthlyReportMessage(report, { donut, trend, categories: categoryDonut }),
+      ...monthlyReportMessage(report, tr, { donut, trend, categories: categoryDonut }),
     }
   }
 
@@ -210,7 +213,7 @@ export default class MonthlyReport {
    * avec le même calcul que le rapport. Les mois clos sont mis en cache 6 h
    * (un rapport relance sinon ~10 appels Firefly par mois affiché).
    */
-  private async trend(month: string): Promise<TrendPoint[]> {
+  private async trend(month: string, tr: Translator): Promise<TrendPoint[]> {
     const months: string[] = [month]
     while (months.length < TREND_MONTHS) months.unshift(previousMonth(months[0]))
     const current = currentMonth()
@@ -222,9 +225,9 @@ export default class MonthlyReport {
             ? await cache.getOrSet({
                 key: `report:${m}`,
                 ttl: '6h',
-                factory: () => this.compute(m),
+                factory: () => this.compute(m, tr),
               })
-            : await this.compute(m)
+            : await this.compute(m, tr)
         points.push({
           month: m,
           income: report.income,
@@ -238,7 +241,7 @@ export default class MonthlyReport {
     return points
   }
 
-  async compute(month: string): Promise<Report> {
+  async compute(month: string, tr: Translator): Promise<Report> {
     const period = monthPeriod(month)
     const previous = monthPeriod(previousMonth(month))
 
@@ -255,41 +258,44 @@ export default class MonthlyReport {
       noCategory,
       previousCategories,
     ] = await Promise.all([
-      this.insight('income/total', period),
-      this.insight('expense/total', period),
-      this.insight('expense/total', previous),
-      this.insight('expense/budget', period),
-      this.insight('expense/no-budget', period),
-      this.insight('expense/budget', previous),
-      this.insight('expense/expense', period),
+      this.insight('income/total', period, tr),
+      this.insight('expense/total', period, tr),
+      this.insight('expense/total', previous, tr),
+      this.insight('expense/budget', period, tr),
+      this.insight('expense/no-budget', period, tr),
+      this.insight('expense/budget', previous, tr),
+      this.insight('expense/expense', period, tr),
       this.savings(period),
-      this.insight('expense/category', period),
-      this.insight('expense/no-category', period),
-      this.insight('expense/category', previous),
+      this.insight('expense/category', period, tr),
+      this.insight('expense/no-category', period, tr),
+      this.insight('expense/category', previous, tr),
     ])
 
-    return computeReport({
-      month,
-      income,
-      expenses,
-      previousExpenses,
-      budgets,
-      noBudget,
-      previousBudgets,
-      expenseAccounts,
-      savings,
-      categories,
-      noCategory,
-      previousCategories,
-    })
+    return computeReport(
+      {
+        month,
+        income,
+        expenses,
+        previousExpenses,
+        budgets,
+        noBudget,
+        previousBudgets,
+        expenseAccounts,
+        savings,
+        categories,
+        noCategory,
+        previousCategories,
+      },
+      tr
+    )
   }
 
   /**
    * Erreur HTTP de Firefly → liste vide, comme le script d'origine.
    */
-  private async insight(kind: string, period: Period): Promise<InsightRow[]> {
+  private async insight(kind: string, period: Period, tr: Translator): Promise<InsightRow[]> {
     try {
-      return toInsightRows(await this.firefly.insight(kind, period))
+      return toInsightRows(await this.firefly.insight(kind, period), tr)
     } catch (error) {
       if (error instanceof FireflyApiError) return []
       throw error

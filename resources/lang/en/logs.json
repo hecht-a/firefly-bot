@@ -1,0 +1,20 @@
+{
+  "context": {
+    "webhookCheck": "Firefly webhook check",
+    "webhookRegistration": "Firefly webhook registration",
+    "commandsRegistration": "Slash commands registration",
+    "command": "Command /{name}",
+    "interaction": "Interaction {kind} “{prefix}”",
+    "analyzeJournal": "Analysis of journal {journalId}",
+    "manualImport": "Manual import",
+    "scheduledTask": "Scheduled task “{task}”",
+    "checkStep": "Check: {step}"
+  },
+  "fireflyDown": {
+    "title": "🔌 Firefly unreachable",
+    "description": "{error}\nThe bot retries automatically; next message when Firefly is back."
+  },
+  "fireflyUp": {
+    "title": "✅ Firefly reachable again"
+  }
+}

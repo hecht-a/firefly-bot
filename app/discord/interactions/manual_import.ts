@@ -6,18 +6,15 @@ import ManualImport from '#models/manual_import'
 import { SettingsService } from '#services/settings_service'
 import type { SlashCommand } from '#discord/types'
 import { Colors } from '#types/messages'
+import { translator } from '#lib/i18n'
 
 export const commands: SlashCommand[] = [
   {
     name: 'import',
-    description: 'Lance l’import bancaire tout de suite (limité à 2 par jour)',
     ephemeral: true,
     async handle({ user }) {
-      if (!ManualImportService.isConfigured()) {
-        return ephemeral(
-          'Import forcé désactivé : définis IMPORTER_SECRET (et CAN_POST_AUTOIMPORT côté data importer).'
-        )
-      }
+      const tr = await translator()
+      if (!ManualImportService.isConfigured()) return ephemeral(tr.t('imports.manual.disabled'))
       const service = await app.container.make(ManualImportService)
       const reservation = await service.reserve(user)
       if ('reason' in reservation) return ephemeral(`⏳ ${reservation.reason}`)
@@ -33,8 +30,11 @@ export const commands: SlashCommand[] = [
       const settings = await app.container.make(SettingsService)
       const logsChannel = (await settings.get('channels')).logs
       return ephemeral(
-        `📥 Import lancé (${reservation.usedToday}/${botConfig.importer.maxPerDay} aujourd’hui). ` +
-          `Résultat dans ${logsChannel ? `<#${logsChannel}>` : '#firefly-logs'} d’ici quelques minutes.`,
+        tr.t('imports.manual.started', {
+          used: reservation.usedToday,
+          max: botConfig.importer.maxPerDay,
+          channel: logsChannel ? `<#${logsChannel}>` : '#firefly-logs',
+        }),
         Colors.info
       )
     },

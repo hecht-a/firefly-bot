@@ -1,0 +1,32 @@
+{
+  "nightly": {
+    "noDetails": "No details (the importer did not finish).",
+    "failedTitle": "❌ Firefly import failed",
+    "created": "Created",
+    "duplicates": "Duplicates",
+    "exitCode": "Exit code",
+    "footer": "Full log: /var/log/firefly-import.log",
+    "successTitle": "📥 Firefly: {count, plural, one {# new transaction} other {# new transactions}}",
+    "successDescription": "{count, plural, one {# duplicate} other {# duplicates}} skipped"
+  },
+  "quota": {
+    "running": "An import is already running.",
+    "tooSoon": "Last import less than {interval} min ago: try again in {minutes} min.",
+    "daily": "Limit of {max} manual imports per day reached (limited bank access). The 21:30 import is still scheduled."
+  },
+  "manual": {
+    "disabled": "Manual import disabled: set IMPORTER_SECRET (and CAN_POST_AUTOIMPORT on the data importer side).",
+    "started": "📥 Import started ({used}/{max} today). Result in {channel} within a few minutes.",
+    "unexpectedError": "Unexpected error, details in the bot logs.",
+    "requestedBy": "Started by {user}",
+    "duration": "{seconds} s",
+    "title": "📥 Manual import",
+    "doneUnknownCount": "Import finished. Number of new transactions unknown (Firefly did not respond).",
+    "doneNothing": "Import finished: no new transaction.",
+    "doneCount": "Import finished: **{count}** new {count, plural, one {transaction} other {transactions}}. Alerts follow in #finances.",
+    "unknownTitle": "📥 Manual import: unknown result",
+    "unknownDescription": "The data importer did not respond in time; the import may still be running.\nNew transactions will still arrive through the webhook.",
+    "failedTitle": "📥 Manual import failed",
+    "unknownError": "Unknown error"
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "syncReminder": "Run /category sync to apply in Firefly.",
+  "notAppliedYet": "Without /category sync, the changes are not applied in Firefly yet.",
+  "unknownSubcommand": "Unknown subcommand.",
+  "nameRequired": "Specify a category name.",
+  "valueRequired": "Specify a value.",
+  "budgetNotFound": "Budget “{name}” not found in Firefly (active budgets).",
+  "incomeWithBudget": "An income category cannot have a budget.",
+  "invalidHistory": "History: between 1 and {max} months.",
+  "none": "None",
+  "yes": "Yes",
+  "no": "No",
+  "listTitle": "🏷️ Categories",
+  "listEmpty": "No category.",
+  "noBudget": "No budget",
+  "income": "Income",
+  "fallbackMark": "(fallback)",
+  "counts": "{merchants, plural, one {# merchant} other {# merchants}} · {sources, plural, one {# source} other {# sources}} · {bills, plural, one {# bill} other {# bills}}",
+  "kind": {
+    "expense": "Expense",
+    "income": "Income"
+  },
+  "fields": {
+    "kind": "Type",
+    "budget": "Budget",
+    "fallback": "Budget fallback",
+    "merchants": "Merchants",
+    "sources": "Income sources",
+    "bills": "Bills"
+  },
+  "added": "✅ Category “{name}” added",
+  "removed": "🗑️ Category “{name}” removed",
+  "removedDetails": "The Firefly category is not deleted; its rules will be removed at the next /category sync.",
+  "budgetSet": "✅ “{name}” linked to budget “{budget}”",
+  "budgetCleared": "✅ “{name}” without budget",
+  "fallbackOn": "✅ “{name}” is the fallback category of its budget",
+  "fallbackOff": "✅ “{name}” is no longer a fallback category",
+  "attached": "✅ “{value}” attached to “{name}”",
+  "movedFrom": "Removed from “{previous}”.",
+  "detached": "✅ “{value}” detached from “{owner}”",
+  "types": {
+    "merchant": "Merchant",
+    "source": "Source",
+    "bill": "Bill"
+  },
+  "sync": {
+    "titleDryRun": "🧪 Sync dry run",
+    "title": "🔄 Categories synced",
+    "createCategories": "Categories to create",
+    "createGroup": "Rule group",
+    "createGroupValue": "To create",
+    "createRules": "Rules to create",
+    "updateRules": "Rules to update",
+    "deleteRules": "Rules to delete",
+    "unchangedRules": "Unchanged rules",
+    "dryRun": "Dry run: nothing was changed in Firefly.",
+    "done": "Synced (history not reclassified: add `history`).",
+    "doneWithHistory": "Synced, history reclassified from {start} to {end}.",
+    "empty": "(none)"
+  },
+  "suggestions": {
+    "title": "💡 To classify (last 12 months)",
+    "merchants": "__Merchants without a category ({count})__",
+    "sources": "__Income sources without a category ({count})__",
+    "bills": "__Unclassified bills ({count})__",
+    "operations": "{count, plural, one {# txn} other {# txns}}",
+    "nothing": "Nothing to classify.",
+    "more": "… and {count} more",
+    "hint": "Attach them with /category attach."
+  },
+  "errors": {
+    "exists": "The category “{name}” already exists.",
+    "noBudget": "“{name}” has no associated budget.",
+    "notAttached": "“{value}” is not attached to any category.",
+    "notFound": "Category “{name}” not found.",
+    "invalid": "{details}"
+  }
+}
