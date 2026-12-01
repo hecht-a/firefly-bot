@@ -62,14 +62,14 @@ test.group('Catégories / configuration', () => {
 })
 
 test.group('Catégories / règles générées', () => {
-  test('correspondances précises d’abord, replis ensuite, ordre continu', ({ assert }) => {
+  test('abonnements, commerçants, sources, puis replis ; ordre continu', ({ assert }) => {
     const rules = desiredRules(config)
     assert.deepEqual(
       rules.map((r) => r.title),
       [
+        `${MANAGED_RULE_PREFIX}Streaming · abonnements`,
         `${MANAGED_RULE_PREFIX}Alimentation · commerçants`,
         `${MANAGED_RULE_PREFIX}Carburant · commerçants`,
-        `${MANAGED_RULE_PREFIX}Streaming · abonnements`,
         `${MANAGED_RULE_PREFIX}Salaire · sources`,
         `${MANAGED_RULE_PREFIX}Alimentation · repli Courses`,
       ]
@@ -83,7 +83,7 @@ test.group('Catégories / règles générées', () => {
   test('commerçants en « l’un ou l’autre », repli sans écraser une catégorie posée', ({
     assert,
   }) => {
-    const [merchants, , , , fallback] = desiredRules(config)
+    const [, merchants, , , fallback] = desiredRules(config)
     assert.isFalse(merchants.strict)
     assert.deepEqual(
       merchants.triggers.map((t) => [t.type, t.value]),

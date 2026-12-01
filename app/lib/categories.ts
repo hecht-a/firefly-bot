@@ -66,50 +66,56 @@ export interface DesiredRule extends Omit<Rule, 'rule_group_id'> {
   order: number
 }
 
+/** Types de correspondance, du plus précis au plus large (ordre d'exécution). */
+const MATCHERS = [
+  // Un abonnement prime sur son commerçant : Apple Music (Streaming) avant Apple.
+  { key: 'bills', label: 'abonnements', trigger: 'bill_is' },
+  { key: 'merchants', label: 'commerçants', trigger: 'destination_account_is' },
+  { key: 'sources', label: 'sources', trigger: 'source_account_is' },
+] as const
+
 /**
  * Règles Firefly à créer pour la configuration, dans l'ordre d'exécution :
- * d'abord les correspondances précises (commerçants, sources, abonnements),
- * puis les replis par budget, qui ne touchent qu'aux opérations sans catégorie.
+ * abonnements, puis commerçants, puis sources de revenus, puis les replis
+ * par budget, qui ne touchent qu'aux opérations encore sans catégorie.
+ * Chaque règle s'arrête à la première correspondance (`stop_processing`).
  */
 export function desiredRules(config: CategoriesConfig): DesiredRule[] {
-  const precise: Omit<DesiredRule, 'order'>[] = []
-  const fallbacks: Omit<DesiredRule, 'order'>[] = []
+  const rules: Omit<DesiredRule, 'order'>[] = []
+  const action = (category: CategoryDefinition) => [
+    { type: 'set_category', value: category.name, active: true, stop_processing: false },
+  ]
 
-  for (const category of config.categories) {
-    const action = [
-      { type: 'set_category', value: category.name, active: true, stop_processing: false },
-    ]
-    const groups: [string, string, string[] | undefined][] = [
-      ['commerçants', 'destination_account_is', category.merchants],
-      ['sources', 'source_account_is', category.sources],
-      ['abonnements', 'bill_is', category.bills],
-    ]
-    for (const [label, type, values] of groups) {
+  for (const matcher of MATCHERS) {
+    for (const category of config.categories) {
+      const values = category[matcher.key]
       if (!values?.length) continue
       // Une seule règle « l'un ou l'autre » (strict: false) par catégorie et par type.
-      precise.push({
-        title: `${MANAGED_RULE_PREFIX}${category.name} · ${label}`,
+      rules.push({
+        title: `${MANAGED_RULE_PREFIX}${category.name} · ${matcher.label}`,
         trigger: 'store-journal',
         active: true,
         strict: false,
         stop_processing: true,
-        triggers: values.map((value) => trigger(type, value)),
-        actions: action,
-      })
-    }
-    if (category.fallback && category.budget) {
-      fallbacks.push({
-        title: `${MANAGED_RULE_PREFIX}${category.name} · repli ${category.budget}`,
-        trigger: 'store-journal',
-        active: true,
-        strict: true,
-        stop_processing: true,
-        triggers: [trigger('budget_is', category.budget), trigger('has_no_category', 'true')],
-        actions: action,
+        triggers: values.map((value) => trigger(matcher.trigger, value)),
+        actions: action(category),
       })
     }
   }
-  return [...precise, ...fallbacks].map((rule, index) => ({ ...rule, order: index + 1 }))
+
+  for (const category of config.categories) {
+    if (!category.fallback || !category.budget) continue
+    rules.push({
+      title: `${MANAGED_RULE_PREFIX}${category.name} · repli ${category.budget}`,
+      trigger: 'store-journal',
+      active: true,
+      strict: true,
+      stop_processing: true,
+      triggers: [trigger('budget_is', category.budget), trigger('has_no_category', 'true')],
+      actions: action(category),
+    })
+  }
+  return rules.map((rule, index) => ({ ...rule, order: index + 1 }))
 }
 
 /**

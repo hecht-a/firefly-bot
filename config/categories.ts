@@ -28,24 +28,54 @@ export default defineCategories({
   ruleGroup: 'Catégories',
   categories: [
     // Courses
-    { name: 'Alimentation', budget: 'Courses', fallback: true, merchants: [] },
-    { name: 'Maison & entretien', budget: 'Courses', merchants: [] },
+    {
+      name: 'Alimentation',
+      budget: 'Courses',
+      fallback: true,
+      merchants: ['Leclerc', 'Carrefour'],
+    },
+    { name: 'Maison & entretien', budget: 'Courses', merchants: ['Action'] },
 
-    // Restauration
-    { name: 'Restaurants', budget: 'Restauration', fallback: true, merchants: [] },
-    { name: 'Fast-food & livraison', budget: 'Restauration', merchants: [] },
-    { name: 'Boulangerie & cafés', budget: 'Restauration', merchants: [] },
+    // Restauration (« Cash account » et « (no name) » passent par le repli Restaurants)
+    {
+      name: 'Restaurants',
+      budget: 'Restauration',
+      fallback: true,
+      merchants: ['Napoli / Milano'],
+    },
+    { name: 'Fast-food & livraison', budget: 'Restauration', merchants: ['Burger King'] },
+    { name: 'Boulangerie & cafés', budget: 'Restauration', merchants: ['Marie Blachère'] },
 
     // Voiture
     { name: 'Carburant', budget: 'Voiture', merchants: [] },
-    { name: 'Péage & parking', budget: 'Voiture', merchants: [] },
+    { name: 'Péage & parking', budget: 'Voiture', merchants: ['Vinci Autoroutes'] },
     { name: 'Entretien & réparations', budget: 'Voiture', merchants: [] },
-    { name: 'Assurance auto', budget: 'Voiture', merchants: [], bills: [] },
+    {
+      name: 'Assurance auto',
+      budget: 'Voiture',
+      merchants: ['Direct Assurance'],
+      bills: ['Direct Assurance'],
+    },
 
     // Abonnements
-    { name: 'Téléphonie & internet', budget: 'Abonnements', merchants: [], bills: [] },
-    { name: 'Streaming', budget: 'Abonnements', merchants: [], bills: [] },
-    { name: 'Logiciels & cloud', budget: 'Abonnements', merchants: [], bills: [] },
+    {
+      name: 'Téléphonie & internet',
+      budget: 'Abonnements',
+      merchants: ['Free'],
+      bills: ['Forfait Free', 'Free Mobile'],
+    },
+    {
+      name: 'Streaming',
+      budget: 'Abonnements',
+      merchants: ['Canal', 'TF1'],
+      bills: ['Canal+', 'YouTube Premium', 'Apple Music', 'Amazon Prime'],
+    },
+    {
+      name: 'Logiciels & cloud',
+      budget: 'Abonnements',
+      merchants: ['Apple'],
+      bills: ['iCloud', 'iCloud+', 'Proton', 'Ionos', 'Snap+'],
+    },
 
     // Loisirs
     { name: 'Sorties & culture', budget: 'Loisirs', merchants: [] },
@@ -54,29 +84,57 @@ export default defineCategories({
 
     // Santé
     { name: 'Pharmacie', budget: 'Santé', merchants: [] },
-    { name: 'Médecins', budget: 'Santé', merchants: [] },
+    { name: 'Médecins', budget: 'Santé', merchants: ["Générale d'optique"] },
     { name: 'Mutuelle', budget: 'Santé', merchants: [], bills: [] },
 
     // Sport & nutrition
-    { name: 'Salle de sport', budget: 'Sport & nutrition', merchants: [], bills: [] },
-    { name: 'Compléments', budget: 'Sport & nutrition', merchants: [] },
+    {
+      name: 'Salle de sport',
+      budget: 'Sport & nutrition',
+      merchants: ['Fitness Park'],
+      bills: ['Fitness Park'],
+    },
+    { name: 'Compléments', budget: 'Sport & nutrition', merchants: ['BioTechUSA'] },
     { name: 'Équipement sportif', budget: 'Sport & nutrition', merchants: [] },
 
     // Habillement & hygiène
-    { name: 'Vêtements', budget: 'Habillement & hygiène', fallback: true, merchants: [] },
+    {
+      name: 'Vêtements',
+      budget: 'Habillement & hygiène',
+      fallback: true,
+      merchants: ['Showroom', 'LaBoiserie'],
+    },
     { name: 'Hygiène & beauté', budget: 'Habillement & hygiène', merchants: [] },
     { name: 'Coiffeur', budget: 'Habillement & hygiène', merchants: [] },
 
     // Hors budgets thématiques
-    { name: 'Banque & frais', budget: 'Non budgeté', merchants: [], bills: [] },
+    {
+      name: 'Banque & frais',
+      budget: 'Non budgeté',
+      merchants: ['Crédit Agricole'],
+      bills: ['Crédit Agricole'],
+    },
     { name: 'Impôts & taxes', budget: 'Non budgeté', merchants: [] },
     { name: 'Cadeaux', budget: 'Non budgeté', merchants: [] },
-    { name: 'Remboursement de crédit', budget: 'Non budgeté', merchants: [], bills: [] },
+    {
+      name: 'Remboursement de crédit',
+      budget: 'Non budgeté',
+      merchants: ['Prêt étudiant', 'FLOA'],
+      bills: ['Assurance prêt'],
+    },
 
     // Revenus (dépôts)
-    { name: 'Salaire', kind: 'income', sources: [] },
-    { name: 'Remboursements', kind: 'income', sources: [] },
-    { name: 'Intérêts & dividendes', kind: 'income', sources: [] },
-    { name: 'Autres revenus', kind: 'income', sources: [] },
+    { name: 'Salaire', kind: 'income', sources: ['Cerfrance'] },
+    {
+      name: 'Remboursements',
+      kind: 'income',
+      sources: ['MSA', 'Amazon', 'Apple', 'Leclerc', 'LaBoiserie'],
+    },
+    {
+      name: 'Intérêts & dividendes',
+      kind: 'income',
+      sources: ['Trade Republic', 'Air Liquide'],
+    },
+    { name: 'Autres revenus', kind: 'income', sources: ['Joko'] },
   ],
 })
