@@ -12,6 +12,13 @@ export interface InteractionUser {
 }
 
 /**
+ * Niveau d'accès requis :
+ *  - `actor` : admin, ou membre ayant le rôle autorisé (`/config role`)
+ *  - `admin` : propriétaire du bot ou membre avec « Gérer le serveur »
+ */
+export type AccessLevel = 'actor' | 'admin'
+
+/**
  * Contexte d'un bouton, d'une liste déroulante ou d'un modal.
  *
  * `customId` = `<prefix>:<arg1>:<arg2>…` ; `args` contient les arguments.
@@ -41,21 +48,34 @@ export interface ComponentHandler {
   prefix: string
   kind: 'button' | 'select' | 'modal'
   defer: DeferMode
+  /** Défaut : `actor`. */
+  access?: AccessLevel
   handle(ctx: ComponentContext): Promise<InteractionResult>
 }
 
 export interface CommandOption {
   name: string
   description: string
-  type: 'string' | 'number' | 'integer'
+  /** `channel` et `role` renvoient l'identifiant ; `boolean` renvoie 'true' / 'false'. */
+  type: 'string' | 'number' | 'integer' | 'boolean' | 'channel' | 'role'
   required?: boolean
   autocomplete?: boolean
   minValue?: number
   maxLength?: number
+  /** Valeurs proposées (25 max) ; incompatible avec `autocomplete`. */
+  choices?: { name: string; value: string }[]
+}
+
+export interface SubcommandDefinition {
+  name: string
+  description: string
+  options?: CommandOption[]
 }
 
 export interface CommandContext {
   user: InteractionUser
+  /** Sous-commande choisie (`/config salon` → `salon`). */
+  subcommand?: string
   options: Record<string, string | number | undefined>
 }
 
@@ -68,10 +88,14 @@ export interface SlashCommand {
   name: string
   description: string
   options?: CommandOption[]
+  /** Sous-commandes (exclusif avec `options`). */
+  subcommands?: SubcommandDefinition[]
   /** Réponse visible seulement par l'utilisateur. */
   ephemeral?: boolean
+  /** Défaut : `actor`. Les commandes `admin` sont masquées aux autres membres. */
+  access?: AccessLevel
   handle(ctx: CommandContext): Promise<InteractionResult>
-  autocomplete?(option: string, value: string): Promise<AutocompleteChoice[]>
+  autocomplete?(option: string, value: string, subcommand?: string): Promise<AutocompleteChoice[]>
 }
 
 /**

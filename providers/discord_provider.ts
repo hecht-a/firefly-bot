@@ -4,6 +4,7 @@ import botConfig from '#config/bot'
 import { DiscordService } from '#discord/discord_service'
 import { loadInteractions } from '#discord/registry'
 import { ErrorReporter } from '#services/error_reporter'
+import { SettingsService } from '#services/settings_service'
 
 /**
  * Connexion à la gateway Discord, uniquement dans le serveur (`web`) :
@@ -20,6 +21,7 @@ export default class DiscordProvider {
         ownerId: botConfig.ownerId,
         logger: await resolver.make('logger'),
         reporter: await resolver.make(ErrorReporter),
+        settings: await resolver.make(SettingsService),
       })
     })
   }

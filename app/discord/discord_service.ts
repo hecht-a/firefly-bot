@@ -1,9 +1,11 @@
 import {
   ApplicationCommandOptionType,
+  ChannelType,
   Client,
   Events,
   GatewayIntentBits,
   MessageFlags,
+  PermissionFlagsBits,
   REST,
   Routes,
   type AutocompleteInteraction,
@@ -17,6 +19,7 @@ import type { Logger } from '@adonisjs/core/logger'
 import type { Secret } from '@adonisjs/core/helpers'
 import { renderPayload as renderMessage, renderModal } from '#discord/render'
 import type {
+  AccessLevel,
   CommandOption,
   ComponentContext,
   ComponentHandler,
@@ -25,6 +28,7 @@ import type {
   SlashCommand,
 } from '#discord/types'
 import type { ErrorReporter } from '#services/error_reporter'
+import type { SettingsService } from '#services/settings_service'
 import { Colors, type InteractionResult, type Message } from '#types/messages'
 
 export interface DiscordServiceConfig {
@@ -33,18 +37,26 @@ export interface DiscordServiceConfig {
   ownerId: string
   logger: Logger
   reporter: ErrorReporter
+  settings: SettingsService
 }
+
+/** Niveau effectif d'un utilisateur ; `none` = aucune action possible. */
+type UserAccess = AccessLevel | 'none'
 
 const OPTION_TYPES = {
   string: ApplicationCommandOptionType.String,
   number: ApplicationCommandOptionType.Number,
   integer: ApplicationCommandOptionType.Integer,
+  boolean: ApplicationCommandOptionType.Boolean,
+  channel: ApplicationCommandOptionType.Channel,
+  role: ApplicationCommandOptionType.Role,
 } as const
 
 const FORBIDDEN: Message = {
   embeds: [
     {
-      description: '⛔ Seul le propriétaire du bot peut utiliser cette action.',
+      description:
+        '⛔ Tu n’as pas accès à cette action : il faut le rôle autorisé (/config role) ou la permission « Gérer le serveur ».',
       color: Colors.danger,
     },
   ],
@@ -126,8 +138,18 @@ export class DiscordService {
     ].map((command) => ({
       name: command.name,
       description: command.description,
-      options: (command.options ?? []).map(toApiOption),
-    }))
+      options: command.subcommands
+        ? command.subcommands.map((sub) => ({
+            type: ApplicationCommandOptionType.Subcommand as const,
+            name: sub.name,
+            description: sub.description,
+            options: (sub.options ?? []).map(toApiOption),
+          }))
+        : (command.options ?? []).map(toApiOption),
+      // Commandes d'administration masquées aux membres sans « Gérer le serveur ».
+      default_member_permissions:
+        command.access === 'admin' ? String(PermissionFlagsBits.ManageGuild) : undefined,
+    })) as RESTPostAPIChatInputApplicationCommandsJSONBody[]
     const rest = new REST({ version: '10' }).setToken(this.config.token.release())
     await rest.put(Routes.applicationGuildCommands(applicationId, this.config.guildId), { body })
     this.config.logger.info({ count: body.length }, 'commandes slash enregistrées')
@@ -137,10 +159,13 @@ export class DiscordService {
     if (interaction.isAutocomplete()) return this.onAutocomplete(interaction)
     if (!interaction.isRepliable()) return
 
-    if (interaction.user.id !== this.config.ownerId) {
+    const access = await this.accessOf(interaction)
+    const required = this.requiredAccess(interaction)
+    if (!required) return
+    if (!allows(access, required)) {
       this.config.logger.warn(
-        { userId: interaction.user.id },
-        'interaction refusée (non propriétaire)'
+        { userId: interaction.user.id, required },
+        'interaction refusée (droits insuffisants)'
       )
       await interaction.reply({ ...renderMessage(FORBIDDEN), flags: MessageFlags.Ephemeral })
       return
@@ -153,17 +178,57 @@ export class DiscordService {
     if (interaction.isModalSubmit()) return this.onModal(interaction)
   }
 
+  /**
+   * Niveau d'accès de l'auteur : propriétaire et « Gérer le serveur » = admin,
+   * rôle autorisé (réglage `actorRoleId`) = actor. Seul le serveur configuré compte.
+   */
+  private async accessOf(interaction: Interaction): Promise<UserAccess> {
+    if (interaction.user.id === this.config.ownerId) return 'admin'
+    if (!interaction.inGuild() || interaction.guildId !== this.config.guildId) return 'none'
+    if (interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) return 'admin'
+    const roleId = await this.config.settings.get('actorRoleId')
+    return roleId && memberHasRole(interaction.member, roleId) ? 'actor' : 'none'
+  }
+
+  /**
+   * Niveau exigé par la commande ou le composant visé ; `null` si inconnu.
+   */
+  private requiredAccess(interaction: Interaction): AccessLevel | null {
+    if (interaction.isChatInputCommand() || interaction.isAutocomplete()) {
+      const command = this.#commands.get(interaction.commandName)
+      return command ? (command.access ?? 'actor') : null
+    }
+    if (interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) {
+      const kind = interaction.isButton()
+        ? 'button'
+        : interaction.isModalSubmit()
+          ? 'modal'
+          : 'select'
+      const handler = this.#handlers.get(`${kind}:${interaction.customId.split(':')[0]}`)
+      return handler ? (handler.access ?? 'actor') : null
+    }
+    return null
+  }
+
   private async onCommand(interaction: ChatInputCommandInteraction) {
     const command = this.#commands.get(interaction.commandName)
     if (!command) return
     await interaction.deferReply(command.ephemeral ? { flags: MessageFlags.Ephemeral } : {})
+    const subcommand = interaction.options.getSubcommand(false) ?? undefined
+    const definitions = subcommand
+      ? (command.subcommands?.find((s) => s.name === subcommand)?.options ?? [])
+      : (command.options ?? [])
     const options: Record<string, string | number | undefined> = {}
-    for (const option of command.options ?? []) {
+    for (const option of definitions) {
       const value = interaction.options.get(option.name)?.value
       options[option.name] = typeof value === 'boolean' ? String(value) : value
     }
     try {
-      const result = await command.handle({ user: toUser(interaction.user.id), options })
+      const result = await command.handle({
+        user: toUser(interaction.user.id),
+        subcommand,
+        options,
+      })
       if (!command.ephemeral && result.type === 'reply' && result.ephemeral === true) {
         // Réponse différée publiquement : on la retire au profit d'un message
         // éphémère (ex. erreur de saisie qui n'a pas à rester dans le salon).
@@ -276,12 +341,18 @@ export class DiscordService {
   }
 
   private async onAutocomplete(interaction: AutocompleteInteraction) {
-    if (interaction.user.id !== this.config.ownerId) return interaction.respond([])
+    const required = this.requiredAccess(interaction)
+    if (!required || !allows(await this.accessOf(interaction), required))
+      return interaction.respond([])
     const command = this.#commands.get(interaction.commandName)
     const focused = interaction.options.getFocused(true)
     if (!command?.autocomplete) return interaction.respond([])
     try {
-      const choices = await command.autocomplete(focused.name, String(focused.value))
+      const choices = await command.autocomplete(
+        focused.name,
+        String(focused.value),
+        interaction.options.getSubcommand(false) ?? undefined
+      )
       await interaction.respond(choices.slice(0, 25))
     } catch (error) {
       this.config.logger.warn({ err: error }, 'autocomplétion en échec')
@@ -346,5 +417,27 @@ function toApiOption(option: CommandOption) {
     autocomplete: option.autocomplete,
     min_value: option.minValue,
     max_length: option.maxLength,
+    choices: option.choices,
+    // Salons où le bot peut poster.
+    channel_types:
+      option.type === 'channel'
+        ? [ChannelType.GuildText, ChannelType.GuildAnnouncement]
+        : undefined,
   }
+}
+
+function allows(access: UserAccess, required: AccessLevel): boolean {
+  if (access === 'admin') return true
+  return access === 'actor' && required === 'actor'
+}
+
+/**
+ * Rôles d'un membre : objet discord.js (cache) ou membre brut de l'API.
+ */
+function memberHasRole(member: unknown, roleId: string): boolean {
+  if (!member || typeof member !== 'object') return false
+  const roles = (member as { roles?: unknown }).roles
+  if (Array.isArray(roles)) return roles.includes(roleId)
+  const cache = (roles as { cache?: Map<string, unknown> } | undefined)?.cache
+  return cache?.has(roleId) ?? false
 }
