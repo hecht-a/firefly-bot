@@ -8,6 +8,7 @@ import { Colors } from '#types/messages'
 import { transition } from '#services/firefly_availability'
 import { ImporterClient } from '#services/importer_client'
 import { SettingsService } from '#services/settings_service'
+import { AiClient } from '#services/ai/ai_client'
 import { translator } from '#lib/i18n'
 
 /**
@@ -28,6 +29,15 @@ export default class FireflyProvider {
         token: env.get('DISCORD_TOKEN'),
         resolveChannel: async (key) => (await settings.get('channels'))[key],
         logger,
+      })
+    })
+
+    // Conseils IA : sans ANTHROPIC_API_KEY, le client est créé mais inactif.
+    this.app.container.singleton(AiClient, async (resolver) => {
+      return new AiClient({
+        apiKey: env.get('ANTHROPIC_API_KEY'),
+        settings: await resolver.make(SettingsService),
+        notifier: await resolver.make(Notifier),
       })
     })
 

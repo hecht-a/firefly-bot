@@ -62,6 +62,7 @@
     "@adonisjs/i18n": "3.0.1",
     "@adonisjs/lucid": "^22.5.0",
     "@adonisjs/queue": "^0.7.0",
+    "@anthropic-ai/sdk": "1.9.0",
     "@napi-rs/canvas": "1.1.1",
     "@vinejs/vine": "^4.4.0",
     "better-sqlite3": "^13.2.0",

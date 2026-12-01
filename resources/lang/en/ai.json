@@ -1,0 +1,14 @@
+{
+  "budget": {
+    "title80": "🤖 AI advice: 80% of the monthly budget",
+    "description80": "${spent} spent out of a ${budget} budget this month. At 100%, AI stops until the 1st of next month (setting: /config ai).",
+    "title100": "🤖 AI advice paused: monthly budget reached",
+    "description100": "${spent} spent out of a ${budget} budget. AI resumes on the 1st of next month, or as soon as the budget is raised with /config ai."
+  },
+  "unavailable": {
+    "noKey": "AI advice is not enabled on this bot (no ANTHROPIC_API_KEY).",
+    "disabled": "This AI feature is disabled (/config ai).",
+    "budget": "Monthly AI budget reached: AI resumes on the 1st of next month (/config ai to raise it)."
+  },
+  "refusal": "The AI could not answer this request."
+}

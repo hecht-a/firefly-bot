@@ -35,6 +35,27 @@ export interface BotSettings {
   schedule: Record<ScheduledTask, string>
   /** Débuts des libellés bruts de la banque (opérations à renommer). */
   bankRawPrefixes: string[]
+  /** Conseils IA (actifs seulement si ANTHROPIC_API_KEY est défini). */
+  ai: AiSettings
+}
+
+/** Usages de l'IA, activables et configurables séparément. */
+export const AI_USAGES = ['report', 'advice', 'anomalies', 'suggestions', 'goals'] as const
+export type AiUsage = (typeof AI_USAGES)[number]
+
+/** Modèles Claude proposés dans /config ai. */
+export const AI_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] as const
+export type AiModel = (typeof AI_MODELS)[number]
+
+export interface AiSettings {
+  enabled: Record<AiUsage, boolean>
+  models: Record<AiUsage, AiModel>
+  /** Plafond de dépense mensuel, en dollars US (facturation Anthropic). */
+  monthlyBudgetUsd: number
+  /** Anomalies : multiplicateur de la médiane d'un commerçant. */
+  anomalyMultiplier: number
+  /** Anomalies : fenêtre de détection des doublons, en jours. */
+  duplicateWindowDays: number
 }
 
 export type SettingKey = keyof BotSettings
@@ -59,6 +80,20 @@ export const DEFAULT_SETTINGS: BotSettings = {
     consentReminder: '0 9 * * *',
   },
   bankRawPrefixes: [...RAW_PREFIXES],
+  ai: {
+    enabled: { report: true, advice: true, anomalies: true, suggestions: true, goals: true },
+    // Raisonnement (bilan, questions) sur Opus ; tâches courtes et répétées sur Haiku.
+    models: {
+      report: 'claude-opus-5-5',
+      advice: 'claude-opus-5-5',
+      anomalies: 'claude-haiku-5-5',
+      suggestions: 'claude-haiku-5-5',
+      goals: 'claude-haiku-5-5',
+    },
+    monthlyBudgetUsd: 10,
+    anomalyMultiplier: 2.5,
+    duplicateWindowDays: 2,
+  },
 }
 
 const SNOWFLAKE = /^\d{17,20}$/
@@ -81,6 +116,7 @@ export type InvalidSettingCode =
   | 'ruleGroups'
   | 'cron'
   | 'everyone'
+  | 'ai'
   | 'unknown'
 
 /**
@@ -186,6 +222,39 @@ export function validateSetting<K extends SettingKey>(key: K, value: unknown): B
         SCHEDULED_TASKS.map((t) => [t, (v[t] as string).trim()])
       ) as BotSettings[K]
     }
+    case 'ai':
+      return validateAi(key, value) as BotSettings[K]
   }
   return fail(key, 'unknown')
+}
+
+/**
+ * Réglages IA : chaque usage a un booléen et un modèle autorisé ; plafond
+ * et seuils positifs. Les clés manquantes reprennent les valeurs par défaut.
+ */
+function validateAi(key: SettingKey, value: unknown): AiSettings {
+  const v = (value ?? {}) as Partial<AiSettings>
+  const defaults = DEFAULT_SETTINGS.ai
+  const enabled = { ...defaults.enabled, ...(v.enabled ?? {}) }
+  const models = { ...defaults.models, ...(v.models ?? {}) }
+  const budget = v.monthlyBudgetUsd ?? defaults.monthlyBudgetUsd
+  const multiplier = v.anomalyMultiplier ?? defaults.anomalyMultiplier
+  const window = v.duplicateWindowDays ?? defaults.duplicateWindowDays
+  const valid =
+    AI_USAGES.every((u) => typeof enabled[u] === 'boolean' && AI_MODELS.includes(models[u])) &&
+    typeof budget === 'number' &&
+    budget >= 0 &&
+    typeof multiplier === 'number' &&
+    multiplier > 1 &&
+    Number.isInteger(window) &&
+    window >= 0 &&
+    window <= 31
+  if (!valid) fail(key, 'ai')
+  return {
+    enabled,
+    models,
+    monthlyBudgetUsd: budget,
+    anomalyMultiplier: multiplier,
+    duplicateWindowDays: window,
+  }
 }

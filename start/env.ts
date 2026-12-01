@@ -102,4 +102,7 @@ export default await Env.create(new URL('../', import.meta.url), {
   IMPORTER_URL: optionalHttpUrl,
   IMPORTER_SECRET: Env.schema.secret.optional(),
   IMPORTER_DIRECTORY: Env.schema.string.optional(),
+
+  // Conseils IA (Claude) : sans clé, toutes les fonctions IA sont désactivées
+  ANTHROPIC_API_KEY: Env.schema.secret.optional(),
 })
