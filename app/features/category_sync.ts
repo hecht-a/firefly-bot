@@ -1,7 +1,7 @@
 import { inject } from '@adonisjs/core'
 import { FireflyClient } from '#services/firefly_client'
 import { FireflyCatalog } from '#services/firefly_catalog'
-import categoriesConfig from '#config/categories'
+import { CategoryRepository } from '#services/category_repository'
 import { MANAGED_RULE_PREFIX, desiredRules, sameRule, type CategoriesConfig } from '#lib/categories'
 import type { Resource, Rule } from '#types/firefly'
 
@@ -31,13 +31,12 @@ export interface SyncOptions {
 export default class CategorySync {
   constructor(
     private readonly firefly: FireflyClient,
-    private readonly catalog: FireflyCatalog
+    private readonly catalog: FireflyCatalog,
+    private readonly repository: CategoryRepository
   ) {}
 
-  async run(
-    options: SyncOptions = {},
-    config: CategoriesConfig = categoriesConfig
-  ): Promise<SyncPlan> {
+  async run(options: SyncOptions = {}, override?: CategoriesConfig): Promise<SyncPlan> {
+    const config = override ?? (await this.repository.load())
     const existingCategories = new Set(
       (await this.firefly.listCategories()).map((c) => c.attributes.name.toLowerCase())
     )

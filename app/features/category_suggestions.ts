@@ -1,6 +1,6 @@
 import { inject } from '@adonisjs/core'
 import { FireflyClient } from '#services/firefly_client'
-import categoriesConfig from '#config/categories'
+import { CategoryRepository } from '#services/category_repository'
 import type { CategoriesConfig } from '#lib/categories'
 import type { Transaction } from '#types/firefly'
 
@@ -80,12 +80,16 @@ function suggestCategory(
  */
 @inject()
 export default class CategorySuggestions {
-  constructor(private readonly firefly: FireflyClient) {}
+  constructor(
+    private readonly firefly: FireflyClient,
+    private readonly repository: CategoryRepository
+  ) {}
 
   async build(
     period: { start: string; end: string },
-    config: CategoriesConfig = categoriesConfig
+    override?: CategoriesConfig
   ): Promise<SuggestionReport> {
+    const config = override ?? (await this.repository.load())
     const [withdrawals, deposits, bills] = await Promise.all([
       this.firefly.listTransactions({ type: 'withdrawal', ...period }),
       this.firefly.listTransactions({ type: 'deposit', ...period }),

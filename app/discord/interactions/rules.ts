@@ -14,7 +14,7 @@ import { ruleModalValidator, normalizeModalFields } from '#validators/rule_modal
 import { extractMerchant, suggestMerchantName } from '#lib/merchant'
 import { addDays, lastDays } from '#lib/period'
 import { clip } from '#lib/format'
-import categoriesConfig from '#config/categories'
+import { CategoryRepository } from '#services/category_repository'
 import { orderExpenseCategories } from '#lib/categories'
 import { customId, type ComponentContext, type ComponentHandler } from '#discord/types'
 import { Colors, type InteractionResult, type Modal } from '#types/messages'
@@ -118,7 +118,8 @@ async function parseFields(ctx: ComponentContext): Promise<ParsedFields | Intera
   if (data.category) {
     const category = await catalog.categoryByName(data.category)
     if (!category) {
-      const names = orderExpenseCategories(await catalog.categories(), categoriesConfig)
+      const repository = await app.container.make(CategoryRepository)
+      const names = orderExpenseCategories(await catalog.categories(), await repository.load())
         .map((c) => c.name)
         .join(', ')
       return ephemeral(

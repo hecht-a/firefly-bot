@@ -6,6 +6,7 @@ import { FireflyCatalog } from '#services/firefly_catalog'
 import { Notifier, type SentMessage } from '#discord/notifier'
 import SeenJournal from '#models/seen_journal'
 import AlertMessage from '#models/alert_message'
+import { CategoryRepository } from '#services/category_repository'
 import type { Transaction } from '#types/firefly'
 import type { OutgoingMessage } from '#types/messages'
 
@@ -146,6 +147,12 @@ test.group('F1 · alertes', (group) => {
     app.container.swap(FireflyClient, () => firefly as unknown as FireflyClient)
     app.container.swap(Notifier, () => notifier as unknown as Notifier)
     app.container.swap(FireflyCatalog, () => new FakeCatalog() as unknown as FireflyCatalog)
+    // Catégories en base : Alimentation rattachée au budget Courses.
+    const repository = await app.container.make(CategoryRepository)
+    await repository.replaceAll([
+      { name: 'Alimentation', budget: 'Courses' },
+      { name: 'Restaurants', budget: 'Restauration' },
+    ])
     return () => app.container.restoreAll()
   })
 
@@ -256,7 +263,7 @@ test.group('F1 · alertes', (group) => {
     const alerts = await app.container.make(TransactionAlerts)
     await alerts.analyzeJournal('101')
 
-    // « Alimentation » est rattachée au budget « Courses » dans config/categories.ts
+    // « Alimentation » est rattachée au budget « Courses » (catégories en base)
     const result = await alerts.assignCategory('101', '10', owner)
     assert.deepEqual(firefly.puts, [
       { groupId: '55', journalId: '101', category_id: '10', budget_id: '1' },

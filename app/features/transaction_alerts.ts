@@ -11,7 +11,7 @@ import {
   type AlertChoices,
   type AlertReason,
 } from '#embeds/transaction_alert'
-import categoriesConfig from '#config/categories'
+import { CategoryRepository } from '#services/category_repository'
 import { budgetOfCategory, orderExpenseCategories } from '#lib/categories'
 import { isRawDescription } from '#lib/merchant'
 import { lastDays } from '#lib/period'
@@ -65,7 +65,8 @@ export default class TransactionAlerts {
     private readonly firefly: FireflyClient,
     private readonly notifier: Notifier,
     private readonly catalog: FireflyCatalog,
-    private readonly settings: SettingsService
+    private readonly settings: SettingsService,
+    private readonly categories: CategoryRepository
   ) {}
 
   /**
@@ -237,7 +238,7 @@ export default class TransactionAlerts {
 
     const budgetName = transaction.budget_id
       ? null
-      : budgetOfCategory(category.name, categoriesConfig)
+      : budgetOfCategory(category.name, await this.categories.load())
     const budget = budgetName ? await this.catalog.budgetByName(budgetName) : null
 
     if (!budget) {
@@ -284,7 +285,10 @@ export default class TransactionAlerts {
       this.catalog.activeBudgets(),
       this.catalog.categories().catch(() => []),
     ])
-    return { budgets, categories: orderExpenseCategories(categories, categoriesConfig) }
+    return {
+      budgets,
+      categories: orderExpenseCategories(categories, await this.categories.load()),
+    }
   }
 
   /**
