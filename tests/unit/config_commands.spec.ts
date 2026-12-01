@@ -1,0 +1,250 @@
+import { test } from '@japa/runner'
+import app from '@adonisjs/core/services/app'
+import db from '@adonisjs/lucid/services/db'
+import { commands as configCommands, describeCron } from '#discord/interactions/config'
+import { commands as categoryCommands, listLines } from '#discord/interactions/categories'
+import { FireflyClient } from '#services/firefly_client'
+import { FireflyCatalog } from '#services/firefly_catalog'
+import { SettingsService } from '#services/settings_service'
+import { CategoryRepository } from '#services/category_repository'
+import { DEFAULT_SETTINGS } from '#settings/schema'
+import { SCHEDULE_IDS } from '#services/schedules'
+import { Colors, type InteractionResult } from '#types/messages'
+import type { CommandContext, SlashCommand } from '#discord/types'
+
+const user = { id: '100000000000000002', mention: '<@100000000000000002>' }
+
+class FakeCatalog {
+  async assetAccounts() {
+    return [
+      { id: '1', name: 'Compte courant' },
+      { id: '2', name: 'Livret A' },
+      { id: '3', name: 'LDDS' },
+    ]
+  }
+  async activeBudgets() {
+    return [
+      { id: '1', name: 'Courses' },
+      { id: '2', name: 'Loisirs' },
+    ]
+  }
+  async budgetByName(name: string) {
+    return (
+      (await this.activeBudgets()).find((b) => b.name.toLowerCase() === name.toLowerCase()) ?? null
+    )
+  }
+  async expenseAccounts() {
+    return [{ id: '10', name: 'Carrefour' }]
+  }
+  async revenueAccounts() {
+    return [{ id: '20', name: 'Employeur' }]
+  }
+  async bills() {
+    return [{ id: '30', name: 'Netflix' }]
+  }
+  async invalidate() {}
+}
+
+class FakeFirefly {}
+
+function command(list: SlashCommand[], name: string): SlashCommand {
+  const found = list.find((c) => c.name === name)
+  if (!found) throw new Error(`commande ${name} absente`)
+  return found
+}
+
+const config = command(configCommands, 'config')
+const categorie = command(categoryCommands, 'categorie')
+
+function run(
+  cmd: SlashCommand,
+  subcommand: string,
+  options: CommandContext['options'] = {}
+): Promise<InteractionResult> {
+  return cmd.handle({ user, subcommand, options })
+}
+
+function embed(result: InteractionResult) {
+  if (result.type !== 'reply') throw new Error(`réponse inattendue : ${result.type}`)
+  return result.message.embeds[0]
+}
+
+function isWarning(result: InteractionResult): boolean {
+  return (
+    result.type === 'reply' && result.ephemeral === true && embed(result).color === Colors.warning
+  )
+}
+
+async function setup() {
+  app.container.swap(FireflyClient, () => new FakeFirefly() as unknown as FireflyClient)
+  app.container.swap(FireflyCatalog, () => new FakeCatalog() as unknown as FireflyCatalog)
+  await db.from('settings').delete()
+  const settings = await app.container.make(SettingsService)
+  settings.invalidate()
+  const repository = await app.container.make(CategoryRepository)
+  await repository.replaceAll([
+    { name: 'Alimentation', budget: 'Courses', merchants: ['Carrefour'] },
+    { name: 'Maison', budget: 'Courses', merchants: [] },
+    { name: 'Salaire', kind: 'income', sources: ['Employeur'] },
+  ])
+  return () => app.container.restoreAll()
+}
+
+test.group('/config', (group) => {
+  group.each.setup(setup)
+
+  test('réservée aux admins', ({ assert }) => {
+    assert.equal(config.access, 'admin')
+    assert.equal(categorie.access, 'admin')
+    assert.isTrue(config.ephemeral)
+    assert.isTrue(categorie.ephemeral)
+  })
+
+  test('salon : modifie une seule clé des salons', async ({ assert }) => {
+    const result = await run(config, 'salon', { type: 'reports', salon: '100000000000000010' })
+    assert.equal(embed(result).color, Colors.success)
+    const settings = await app.container.make(SettingsService)
+    assert.deepEqual(await settings.get('channels'), {
+      finances: null,
+      reports: '100000000000000010',
+      logs: null,
+    })
+    assert.include(embed(result).fields![1].value, '<#100000000000000010>')
+  })
+
+  test('seuil invalide : réponse d’erreur, rien d’enregistré', async ({ assert }) => {
+    const result = await run(config, 'seuil', { montant: -5 })
+    assert.isTrue(isWarning(result))
+    const settings = await app.container.make(SettingsService)
+    assert.equal(await settings.get('alertThreshold'), DEFAULT_SETTINGS.alertThreshold)
+  })
+
+  test('horaire : cron invalide refusé', async ({ assert }) => {
+    const result = await run(config, 'horaire', { tache: 'triage', cron: '12 10 * *' })
+    assert.isTrue(isWarning(result))
+    const settings = await app.container.make(SettingsService)
+    assert.equal((await settings.get('schedule')).triage, DEFAULT_SETTINGS.schedule.triage)
+  })
+
+  test('horaire : cron valide enregistré et planning mis à jour', async ({ assert }) => {
+    const result = await run(config, 'horaire', { tache: 'triage', cron: '30 9 * * 1' })
+    assert.equal(embed(result).color, Colors.success)
+    assert.include(embed(result).fields![1].value, 'chaque lundi à 09:30')
+    const settings = await app.container.make(SettingsService)
+    const schedule = await settings.get('schedule')
+    assert.equal(schedule.triage, '30 9 * * 1')
+    assert.equal(schedule.check, DEFAULT_SETTINGS.schedule.check)
+    const row = await db.from('queue_schedules').where('id', SCHEDULE_IDS.triage).first()
+    assert.equal(row?.cron_expression, '30 9 * * 1')
+  })
+
+  test('épargne : ajouter (nom Firefly), retirer, retirer absent', async ({ assert }) => {
+    const settings = await app.container.make(SettingsService)
+    await run(config, 'epargne', { action: 'ajouter', compte: 'livret a' })
+    await run(config, 'epargne', { action: 'ajouter', compte: 'LDDS' })
+    assert.deepEqual(await settings.get('savingsAccounts'), ['Livret A', 'LDDS'])
+
+    await run(config, 'epargne', { action: 'retirer', compte: 'Livret A' })
+    assert.deepEqual(await settings.get('savingsAccounts'), ['LDDS'])
+
+    assert.isTrue(isWarning(await run(config, 'epargne', { action: 'retirer', compte: 'PEL' })))
+    assert.isTrue(isWarning(await run(config, 'epargne', { action: 'ajouter', compte: 'PEL' })))
+  })
+
+  test('compte courant : doit exister dans Firefly', async ({ assert }) => {
+    assert.isTrue(isWarning(await run(config, 'compte-courant', { compte: 'Inconnu' })))
+    await run(config, 'compte-courant', { compte: 'compte courant' })
+    const settings = await app.container.make(SettingsService)
+    assert.equal(await settings.get('checkingAccount'), 'Compte courant')
+  })
+
+  test('voir : récapitulatif complet', async ({ assert }) => {
+    const result = await run(config, 'voir')
+    const fields = embed(result).fields!
+    assert.lengthOf(fields, 11)
+    assert.include(fields.find((f) => f.name === 'Planning')!.value, '`12 10 * * 0`')
+  })
+
+  test('autocomplétion des comptes filtrée', async ({ assert }) => {
+    const choices = await config.autocomplete!('compte', 'liv', 'epargne')
+    assert.deepEqual(choices, [{ name: 'Livret A', value: 'Livret A' }])
+  })
+
+  test('cron lisible', ({ assert }) => {
+    assert.equal(describeCron('12 10 * * 0'), 'chaque dimanche à 10:12')
+    assert.equal(describeCron('7 * * * *'), 'toutes les heures à la minute 7')
+    assert.equal(describeCron('40 8 1 * *'), 'le 1 de chaque mois à 08:40')
+    assert.equal(describeCron('0 9 * * *'), 'tous les jours à 09:00')
+  })
+})
+
+test.group('/categorie', (group) => {
+  group.each.setup(setup)
+
+  test('ajouter : budget Firefly résolu, doublon refusé', async ({ assert }) => {
+    const result = await run(categorie, 'ajouter', { nom: 'Sorties', budget: 'loisirs' })
+    assert.include(embed(result).description!, '/categorie sync')
+    const repository = await app.container.make(CategoryRepository)
+    const added = (await repository.load()).categories.find((c) => c.name === 'Sorties')
+    assert.equal(added?.budget, 'Loisirs')
+
+    assert.isTrue(isWarning(await run(categorie, 'ajouter', { nom: 'sorties' })))
+    assert.isTrue(isWarning(await run(categorie, 'ajouter', { nom: 'X', budget: 'Inconnu' })))
+  })
+
+  test('rattacher : signale le déplacement depuis l’ancienne catégorie', async ({ assert }) => {
+    const result = await run(categorie, 'rattacher', {
+      nom: 'Maison',
+      type: 'commercant',
+      valeur: 'Carrefour',
+    })
+    assert.include(embed(result).description!, '« Alimentation »')
+    const repository = await app.container.make(CategoryRepository)
+    const [alimentation, maison] = (await repository.load()).categories
+    assert.deepEqual(alimentation.merchants, [])
+    assert.deepEqual(maison.merchants, ['Carrefour'])
+  })
+
+  test('repli : un seul par budget, refusé sans budget', async ({ assert }) => {
+    await run(categorie, 'repli', { nom: 'Alimentation', actif: 'true' })
+    await run(categorie, 'repli', { nom: 'Maison', actif: 'true' })
+    const repository = await app.container.make(CategoryRepository)
+    assert.deepEqual(
+      (await repository.load()).categories.map((c) => c.fallback),
+      [false, true, false]
+    )
+    assert.isTrue(isWarning(await run(categorie, 'repli', { nom: 'Salaire', actif: 'true' })))
+  })
+
+  test('détacher : retire la correspondance, erreur si absente', async ({ assert }) => {
+    const result = await run(categorie, 'detacher', { type: 'source', valeur: 'employeur' })
+    assert.include(embed(result).title!, 'Salaire')
+    const repository = await app.container.make(CategoryRepository)
+    assert.deepEqual((await repository.load()).categories[2].sources, [])
+    assert.isTrue(isWarning(await run(categorie, 'detacher', { type: 'source', valeur: 'X' })))
+  })
+
+  test('liste : dépenses par budget puis revenus', async ({ assert }) => {
+    const repository = await app.container.make(CategoryRepository)
+    const lines = listLines((await repository.load()).categories)
+    assert.equal(lines[0], '__Courses__')
+    assert.include(lines.join('\n'), '__Revenus__')
+    const result = await run(categorie, 'liste')
+    assert.include(embed(result).description!, '**Alimentation**')
+  })
+
+  test('autocomplétion : union préfixée pour rattacher, catégories pour nom', async ({
+    assert,
+  }) => {
+    const all = await categorie.autocomplete!('valeur', '', 'rattacher')
+    assert.deepEqual(
+      all.map((c) => c.name),
+      ['Commerçant · Carrefour', 'Source · Employeur', 'Abonnement · Netflix']
+    )
+    assert.deepEqual(await categorie.autocomplete!('valeur', 'net', 'rattacher'), [
+      { name: 'Abonnement · Netflix', value: 'Netflix' },
+    ])
+    const names = await categorie.autocomplete!('nom', 'ali', 'voir')
+    assert.deepEqual(names, [{ name: 'Alimentation', value: 'Alimentation' }])
+  })
+})

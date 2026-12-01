@@ -65,6 +65,41 @@ export class FireflyCatalog {
     })
   }
 
+  /** Comptes de dépense (commerçants). */
+  async expenseAccounts(): Promise<NamedRef[]> {
+    return this.accounts('expense')
+  }
+
+  /** Comptes de revenus (sources). */
+  async revenueAccounts(): Promise<NamedRef[]> {
+    return this.accounts('revenue')
+  }
+
+  /** Abonnements (bills), actifs ou non. */
+  async bills(): Promise<NamedRef[]> {
+    return cache.getOrSet({
+      key: 'firefly:bills',
+      ttl: TTL,
+      tags: [TAG],
+      factory: async () => {
+        const bills = await this.firefly.listBills()
+        return bills.map((b) => ({ id: b.id, name: b.attributes.name }))
+      },
+    })
+  }
+
+  private async accounts(type: 'expense' | 'revenue'): Promise<NamedRef[]> {
+    return cache.getOrSet({
+      key: `firefly:${type}-accounts`,
+      ttl: TTL,
+      tags: [TAG],
+      factory: async () => {
+        const accounts = await this.firefly.listAccounts(type)
+        return accounts.map((a) => ({ id: a.id, name: a.attributes.name }))
+      },
+    })
+  }
+
   async ruleGroupId(title: string): Promise<string | null> {
     const groups = await cache.getOrSet({
       key: 'firefly:rule-groups',
