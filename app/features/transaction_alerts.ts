@@ -8,8 +8,11 @@ import {
   largeExpenseAlert,
   pendingAlert,
   resolvedAlert,
+  type AlertChoices,
   type AlertReason,
 } from '#embeds/transaction_alert'
+import categoriesConfig from '#config/categories'
+import { budgetOfCategory, orderExpenseCategories } from '#lib/categories'
 import { isRawDescription } from '#lib/merchant'
 import { lastDays } from '#lib/period'
 import AlertMessage from '#models/alert_message'
@@ -17,7 +20,7 @@ import { insertIfAbsent } from '#models/budget_alert'
 import SeenJournal, { type SeenOutcome } from '#models/seen_journal'
 import { FireflyCatalog } from '#services/firefly_catalog'
 import { FireflyClient } from '#services/firefly_client'
-import type { SingleResponse, Transaction, TransactionGroup } from '#types/firefly'
+import type { Transaction } from '#types/firefly'
 import { Colors, type InteractionResult, type Message } from '#types/messages'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -127,7 +130,7 @@ export default class TransactionAlerts {
 
     const message =
       classification.kind === 'review'
-        ? pendingAlert(transaction, await this.catalog.activeBudgets(), classification.reasons)
+        ? pendingAlert(transaction, await this.choices(), classification.reasons)
         : largeExpenseAlert(transaction, botConfig.alertThreshold)
 
     let sent
@@ -168,13 +171,7 @@ export default class TransactionAlerts {
   ): Promise<Message> {
     const transaction = await this.firefly.getJournal(journalId)
     if (!transaction) return deletedAlert(resolution, userMention)
-    return resolvedAlert(
-      transaction,
-      await this.catalog.activeBudgets(),
-      resolution,
-      userMention,
-      tone
-    )
+    return resolvedAlert(transaction, await this.choices(), resolution, userMention, tone)
   }
 
   /**
@@ -211,6 +208,79 @@ export default class TransactionAlerts {
   }
 
   /**
+   * Choix d'une catégorie. Si l'opération n'a pas encore de budget et que la
+   * catégorie en a un dans config/categories.ts, il est affecté aussi et
+   * l'alerte est traitée ; sinon l'alerte reste ouverte (budget à choisir).
+   */
+  async assignCategory(
+    journalId: string,
+    categoryId: string,
+    user: InteractionUser
+  ): Promise<InteractionResult> {
+    let category = await this.catalog.category(categoryId)
+    if (!category) {
+      await this.catalog.invalidate()
+      category = await this.catalog.category(categoryId)
+    }
+    if (!category) return ephemeral('❌ Cette catégorie n’existe plus dans Firefly.')
+
+    const alert = await AlertMessage.findBy('journal_id', journalId)
+    if (!alert || alert.status !== 'pending') return ephemeral('Cette alerte a déjà été traitée.')
+    const transaction = await this.firefly.getJournal(journalId)
+    if (!transaction) return ephemeral('Transaction introuvable dans Firefly (supprimée ?).')
+
+    const budgetName = transaction.budget_id
+      ? null
+      : budgetOfCategory(category.name, categoriesConfig)
+    const budget = budgetName ? await this.catalog.budgetByName(budgetName) : null
+
+    if (!budget) {
+      await this.firefly.updateJournal(alert.groupId, journalId, { category_id: category.id })
+      return { type: 'update', message: await this.pendingMessage(journalId) }
+    }
+
+    const resolution = `Catégorie : ${category.name} · Budget : ${budget.name}`
+    if (!(await AlertMessage.claim(journalId, 'handled', user.id, resolution))) {
+      return ephemeral('Cette alerte a déjà été traitée.')
+    }
+    try {
+      await this.firefly.updateJournal(alert.groupId, journalId, {
+        category_id: category.id,
+        budget_id: budget.id,
+      })
+    } catch (error) {
+      await AlertMessage.release(journalId)
+      throw error
+    }
+    return {
+      type: 'update',
+      message: await this.resolvedMessage(journalId, resolution, user.mention),
+    }
+  }
+
+  /**
+   * Alerte encore ouverte, relue depuis Firefly (après un choix de catégorie).
+   */
+  private async pendingMessage(journalId: string): Promise<Message> {
+    const transaction = await this.firefly.getJournal(journalId)
+    if (!transaction) return deletedAlert('Catégorie modifiée', '—')
+    const classification = classify(transaction, botConfig.alertThreshold)
+    const reasons = classification.kind === 'review' ? classification.reasons : []
+    return pendingAlert(transaction, await this.choices(), reasons)
+  }
+
+  /**
+   * Budgets actifs et catégories de dépense (triées comme la configuration).
+   */
+  private async choices(): Promise<AlertChoices> {
+    const [budgets, categories] = await Promise.all([
+      this.catalog.activeBudgets(),
+      this.catalog.categories().catch(() => []),
+    ])
+    return { budgets, categories: orderExpenseCategories(categories, categoriesConfig) }
+  }
+
+  /**
    * Bouton Ignorer : alerte marquée traitée, rien ne change dans Firefly.
    */
   async ignore(journalId: string, user: InteractionUser): Promise<InteractionResult> {
@@ -228,27 +298,7 @@ export default class TransactionAlerts {
    * tableau envoyé : pour un groupe à plusieurs splits, on les renvoie tous.
    */
   private async setBudget(groupId: string, journalId: string, budgetId: string): Promise<void> {
-    const group = await this.firefly.request<SingleResponse<TransactionGroup>>(
-      'GET',
-      `/transactions/${groupId}`
-    )
-    const splits = group.data.attributes.transactions
-    if (splits.length <= 1) {
-      await this.firefly.setJournalBudget(groupId, journalId, budgetId)
-      return
-    }
-    await this.firefly.request('PUT', `/transactions/${groupId}`, {
-      body: {
-        apply_rules: false,
-        fire_webhooks: false,
-        transactions: splits.map((split) => {
-          const id = String(split.transaction_journal_id)
-          return id === journalId
-            ? { transaction_journal_id: id, budget_id: budgetId }
-            : { transaction_journal_id: id }
-        }),
-      },
-    })
+    await this.firefly.updateJournal(groupId, journalId, { budget_id: budgetId })
   }
 
   /**

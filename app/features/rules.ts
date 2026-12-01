@@ -35,6 +35,8 @@ export interface RuleRequest {
   keyword: string
   /** Nom du budget à affecter ; absent = pas de règle de budget. */
   budgetName?: string
+  /** Nom de la catégorie à poser par la règle de renommage ; absent = aucune. */
+  categoryName?: string
   /**
    * Libellé brut d'origine, pour choisir le déclencheur `description_starts`.
    * Absent : paiement carte (cas du tri hebdomadaire).
@@ -128,6 +130,7 @@ export function labelsRule(groupId: string, request: RuleRequest): Rule {
     actions: [
       action('set_destination_account', request.cleanName),
       action('set_description', request.cleanName),
+      ...(request.categoryName ? [action('set_category', request.categoryName)] : []),
     ],
   }
 }

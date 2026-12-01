@@ -7,7 +7,11 @@ import type { Report } from '#features/monthly_report'
  */
 export function monthlyReportMessage(
   report: Report,
-  charts: { donut?: FileAttachment | null; trend?: FileAttachment | null } = {}
+  charts: {
+    donut?: FileAttachment | null
+    trend?: FileAttachment | null
+    categories?: FileAttachment | null
+  } = {}
 ): Message {
   const savingsRate = report.savingsRate === null ? '' : ` (${report.savingsRate} % des revenus)`
   const budgets = report.budgets
@@ -15,7 +19,9 @@ export function monthlyReportMessage(
     .join('\n')
   const top = report.topExpenses.map((r) => `- ${r.name} : ${formatEuro(r.amount)}`).join('\n')
 
-  const files = [charts.donut, charts.trend].filter((f): f is FileAttachment => Boolean(f))
+  const files = [charts.donut, charts.trend, charts.categories].filter((f): f is FileAttachment =>
+    Boolean(f)
+  )
   return {
     files: files.length ? files : undefined,
     embeds: [
@@ -43,6 +49,17 @@ export function monthlyReportMessage(
         timestamp: new Date().toISOString(),
       },
       // Chaque image jointe est affichée dans un embed (jamais en pièce jointe libre).
+      // Par catégorie : section ajoutée au rapport d'origine (texte + donut).
+      ...(report.categories.length
+        ? [
+            {
+              title: 'Par catégorie',
+              description: categoryLines(report),
+              color: Colors.report,
+              image: charts.categories?.name,
+            },
+          ]
+        : []),
       ...(charts.trend
         ? [
             {
@@ -55,4 +72,18 @@ export function monthlyReportMessage(
         : []),
     ],
   }
+}
+
+/** Au-delà, les plus petites catégories sont regroupées en une ligne. */
+const CATEGORY_LINES = 15
+
+function categoryLines(report: Report): string {
+  const shown = report.categories.slice(0, CATEGORY_LINES)
+  const rest = report.categories.slice(CATEGORY_LINES)
+  const lines = shown.map((c) => `- ${c.name} : ${formatEuro(c.amount)}${c.delta}`)
+  if (rest.length) {
+    const total = rest.reduce((sum, c) => sum + c.amount, 0)
+    lines.push(`- ${rest.length} autres : ${formatEuro(total)}`)
+  }
+  return lines.join('\n')
 }

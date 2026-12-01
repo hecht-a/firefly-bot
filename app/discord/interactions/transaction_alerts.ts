@@ -49,6 +49,18 @@ export const handlers: ComponentHandler[] = [
     },
   },
   {
+    // Listes de catégories (1/2 et 2/2) : `cat:<journalId>:<partie>`
+    prefix: 'cat',
+    kind: 'select',
+    defer: 'update',
+    async handle(ctx) {
+      const [journalId] = ctx.args
+      const [categoryId] = ctx.values
+      const alerts = await app.container.make(TransactionAlerts)
+      return alerts.assignCategory(journalId, categoryId, ctx.user)
+    },
+  },
+  {
     prefix: 'ignore',
     kind: 'button',
     defer: 'update',

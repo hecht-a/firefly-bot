@@ -14,12 +14,14 @@ import { ruleModalValidator, normalizeModalFields } from '#validators/rule_modal
 import { extractMerchant, suggestMerchantName } from '#lib/merchant'
 import { addDays, lastDays } from '#lib/period'
 import { clip } from '#lib/format'
+import categoriesConfig from '#config/categories'
+import { orderExpenseCategories } from '#lib/categories'
 import { customId, type ComponentContext, type ComponentHandler } from '#discord/types'
 import { Colors, type InteractionResult, type Modal } from '#types/messages'
 
 /** Fenêtre d'application des règles créées depuis le tri. */
 const TRIAGE_WINDOW_DAYS = 120
-const FIELD = { name: 'name', budget: 'budget', keyword: 'keyword' } as const
+const FIELD = { name: 'name', budget: 'budget', category: 'category', keyword: 'keyword' } as const
 
 /**
  * Modal « Créer une règle », commun à l'alerte F1 et au tri F4.
@@ -33,6 +35,8 @@ export async function ruleModal(
   // et on le réchauffe en arrière-plan pour la validation du formulaire.
   const cached = await catalog.cachedBudgets()
   if (!cached) void catalog.activeBudgets().catch(() => {})
+  // Catégories validées à la soumission : on réchauffe leur cache dès maintenant.
+  void catalog.categories().catch(() => {})
   const budgets = (cached ?? []).map((b) => b.name).join(', ')
   return {
     customId: id,
@@ -53,6 +57,13 @@ export async function ruleModal(
         maxLength: 100,
       },
       {
+        customId: FIELD.category,
+        label: 'Catégorie (vide = aucune)',
+        placeholder: 'Ex. Alimentation, Carburant, Streaming…',
+        required: false,
+        maxLength: 100,
+      },
+      {
         customId: FIELD.keyword,
         label: 'Mot-clé du libellé brut',
         value: clip(defaults.keyword, 90),
@@ -66,13 +77,18 @@ function ephemeral(description: string, color: number = Colors.danger): Interact
   return { type: 'reply', ephemeral: true, message: { embeds: [{ description, color }] } }
 }
 
-type ParsedFields = { name: string; budget: string | null; keyword: string }
+type ParsedFields = {
+  name: string
+  budget: string | null
+  category: string | null
+  keyword: string
+}
 
 /**
  * Valide le modal et résout le budget ; renvoie une réponse d'erreur sinon.
  */
 async function parseFields(ctx: ComponentContext): Promise<ParsedFields | InteractionResult> {
-  let data: { name: string; budget?: string; keyword: string }
+  let data: { name: string; budget?: string; category?: string; keyword: string }
   try {
     data = await ruleModalValidator.validate(normalizeModalFields(ctx.fields))
   } catch (error) {
@@ -83,27 +99,50 @@ async function parseFields(ctx: ComponentContext): Promise<ParsedFields | Intera
     throw error
   }
 
-  if (!data.budget) return { name: data.name, budget: null, keyword: data.keyword }
   const catalog = await app.container.make(FireflyCatalog)
-  const budget = await catalog.budgetByName(data.budget)
-  if (!budget) {
-    const names = (await catalog.activeBudgets()).map((b) => b.name).join(', ')
-    return ephemeral(
-      `⚠️ Budget « ${data.budget} » inconnu. Budgets actifs : ${names}`,
-      Colors.warning
-    )
+
+  let budgetName: string | null = null
+  if (data.budget) {
+    const budget = await catalog.budgetByName(data.budget)
+    if (!budget) {
+      const names = (await catalog.activeBudgets()).map((b) => b.name).join(', ')
+      return ephemeral(
+        `⚠️ Budget « ${data.budget} » inconnu. Budgets actifs : ${names}`,
+        Colors.warning
+      )
+    }
+    budgetName = budget.name
   }
-  return { name: data.name, budget: budget.name, keyword: data.keyword }
+
+  let categoryName: string | null = null
+  if (data.category) {
+    const category = await catalog.categoryByName(data.category)
+    if (!category) {
+      const names = orderExpenseCategories(await catalog.categories(), categoriesConfig)
+        .map((c) => c.name)
+        .join(', ')
+      return ephemeral(
+        clip(`⚠️ Catégorie « ${data.category} » inconnue. Catégories : ${names}`, 1900),
+        Colors.warning
+      )
+    }
+    categoryName = category.name
+  }
+
+  return { name: data.name, budget: budgetName, category: categoryName, keyword: data.keyword }
 }
 
 function resolutionText(fields: ParsedFields): string {
-  return `Règle « ${fields.name} »${fields.budget ? ` · Budget : ${fields.budget}` : ''}`
+  const budget = fields.budget ? ` · Budget : ${fields.budget}` : ''
+  const category = fields.category ? ` · Catégorie : ${fields.category}` : ''
+  return `Règle « ${fields.name} »${budget}${category}`
 }
 
 function summary(fields: ParsedFields, rules: CreatedRules): string {
   const state = (created: boolean) => (created ? 'créée' : 'déjà existante')
+  const category = fields.category ? ` (catégorie ${fields.category})` : ''
   const lines = [
-    `✅ Règle de renommage « ${fields.name} » ${state(rules.labelsCreated)} et appliquée.`,
+    `✅ Règle de renommage « ${fields.name} »${category} ${state(rules.labelsCreated)} et appliquée.`,
   ]
   if (fields.budget) {
     lines.push(
@@ -127,6 +166,7 @@ async function createRules(
       cleanName: fields.name,
       keyword: fields.keyword,
       budgetName: fields.budget ?? undefined,
+      categoryName: fields.category ?? undefined,
       rawDescription,
       applyOn,
     })

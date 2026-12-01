@@ -29,6 +29,10 @@ export interface ReportInput {
   previousBudgets: InsightRow[]
   expenseAccounts: InsightRow[]
   savings: number
+  /** Dépenses par catégorie (ajout au script d'origine, facultatif). */
+  categories?: InsightRow[]
+  noCategory?: InsightRow[]
+  previousCategories?: InsightRow[]
 }
 
 export interface BudgetLine {
@@ -47,10 +51,13 @@ export interface Report {
   savingsRate: number | null
   balance: number
   budgets: BudgetLine[]
+  /** Même forme que `budgets`, par catégorie ; vide si aucune donnée. */
+  categories: BudgetLine[]
   topExpenses: InsightRow[]
 }
 
 export const NO_BUDGET_LABEL = '(sans budget)'
+export const NO_CATEGORY_LABEL = '(sans catégorie)'
 
 /** Profondeur du graphique de tendance du rapport, en mois. */
 const TREND_MONTHS = 6
@@ -143,8 +150,32 @@ export function computeReport(input: ReportInput): Report {
     budgets: [...budgets.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([name, amount]) => ({ name, amount, delta: delta(amount, previousBudgets.get(name)) })),
+    categories: breakdown(
+      input.categories ?? [],
+      input.noCategory ?? [],
+      input.previousCategories ?? [],
+      NO_CATEGORY_LABEL
+    ),
     topExpenses: [...input.expenseAccounts].sort((a, b) => b.amount - a.amount).slice(0, TOP_COUNT),
   }
+}
+
+/**
+ * Répartition triée avec évolution, même règle que les budgets du script.
+ */
+function breakdown(
+  rows: InsightRow[],
+  missing: InsightRow[],
+  previous: InsightRow[],
+  missingLabel: string
+): BudgetLine[] {
+  const current = new Map(rows.map((r) => [r.name, r.amount]))
+  const missingTotal = sumRows(missing)
+  if (missingTotal) current.set(missingLabel, missingTotal)
+  const before = new Map(previous.map((r) => [r.name, r.amount]))
+  return [...current.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, amount]) => ({ name, amount, delta: delta(amount, before.get(name)) }))
 }
 
 /**
@@ -160,13 +191,17 @@ export default class MonthlyReport {
   /** `month` au format AAAA-MM. */
   async build(month: string): Promise<OutgoingMessage> {
     const report = await this.compute(month)
-    const [donut, trend] = await Promise.all([
+    const [donut, categoryDonut, trend] = await Promise.all([
       chartAttachment(`depenses-${month}.png`, expensesDonutConfig(report.budgets)),
+      chartAttachment(`categories-${month}.png`, expensesDonutConfig(report.categories)),
       this.trend(month).then((points) =>
         chartAttachment(`tendance-${month}.png`, trendChartConfig(points))
       ),
     ])
-    return { channel: 'reports', ...monthlyReportMessage(report, { donut, trend }) }
+    return {
+      channel: 'reports',
+      ...monthlyReportMessage(report, { donut, trend, categories: categoryDonut }),
+    }
   }
 
   /**
@@ -215,6 +250,9 @@ export default class MonthlyReport {
       previousBudgets,
       expenseAccounts,
       savings,
+      categories,
+      noCategory,
+      previousCategories,
     ] = await Promise.all([
       this.insight('income/total', period),
       this.insight('expense/total', period),
@@ -224,6 +262,9 @@ export default class MonthlyReport {
       this.insight('expense/budget', previous),
       this.insight('expense/expense', period),
       this.savings(period),
+      this.insight('expense/category', period),
+      this.insight('expense/no-category', period),
+      this.insight('expense/category', previous),
     ])
 
     return computeReport({
@@ -236,6 +277,9 @@ export default class MonthlyReport {
       previousBudgets,
       expenseAccounts,
       savings,
+      categories,
+      noCategory,
+      previousCategories,
     })
   }
 

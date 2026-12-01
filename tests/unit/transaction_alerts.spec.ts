@@ -40,11 +40,21 @@ class FakeFirefly {
   async listTransactions() {
     return this.listed
   }
-  async setJournalBudget(groupId: string, journalId: string, budgetId: string) {
-    this.puts.push({ groupId, journalId, budgetId })
+  async updateJournal(
+    groupId: string,
+    journalId: string,
+    fields: { budget_id?: string; category_id?: string }
+  ) {
+    this.puts.push({ groupId, journalId, ...fields })
     const journal = this.journals.get(journalId)
-    if (journal)
-      this.journals.set(journalId, { ...journal, budget_id: budgetId, budget_name: 'Courses' })
+    if (!journal) return
+    this.journals.set(journalId, {
+      ...journal,
+      ...(fields.budget_id ? { budget_id: fields.budget_id, budget_name: 'Courses' } : {}),
+      ...(fields.category_id
+        ? { category_id: fields.category_id, category_name: 'Alimentation' }
+        : {}),
+    })
   }
   async request(method: string, path: string) {
     if (method === 'GET') {
@@ -81,6 +91,19 @@ class FakeCatalog {
   }
   async budget(id: string) {
     return (await this.activeBudgets()).find((b) => b.id === id) ?? null
+  }
+  async budgetByName(name: string) {
+    return (await this.activeBudgets()).find((b) => b.name === name) ?? null
+  }
+  async categories() {
+    return [
+      { id: '10', name: 'Alimentation' },
+      { id: '11', name: 'Restaurants' },
+      { id: '12', name: 'Catégorie libre' },
+    ]
+  }
+  async category(id: string) {
+    return (await this.categories()).find((c) => c.id === id) ?? null
   }
   async invalidate() {}
 }
@@ -213,7 +236,7 @@ test.group('F1 · alertes', (group) => {
 
     const first = await alerts.assignBudget('101', '1', owner)
     assert.equal(first.type, 'update')
-    assert.deepEqual(firefly.puts, [{ groupId: '55', journalId: '101', budgetId: '1' }])
+    assert.deepEqual(firefly.puts, [{ groupId: '55', journalId: '101', budget_id: '1' }])
     if (first.type === 'update') {
       assert.include(first.message.embeds[0].description!, 'Budget : Courses')
       assert.isTrue(
@@ -226,14 +249,35 @@ test.group('F1 · alertes', (group) => {
     assert.lengthOf(firefly.puts, 1)
   })
 
-  test('groupe à plusieurs splits : tous les journaux sont renvoyés', async ({ assert }) => {
+  test('catégorie sur une alerte sans budget : le budget associé est affecté aussi', async ({
+    assert,
+  }) => {
     firefly.journals.set('101', transaction())
-    firefly.journals.set('105', transaction({ transaction_journal_id: '105' }))
     const alerts = await app.container.make(TransactionAlerts)
     await alerts.analyzeJournal('101')
 
-    await alerts.assignBudget('101', '1', owner)
-    assert.deepEqual(firefly.puts, [{ method: 'PUT', path: '/transactions/55' }])
+    // « Alimentation » est rattachée au budget « Courses » dans config/categories.ts
+    const result = await alerts.assignCategory('101', '10', owner)
+    assert.deepEqual(firefly.puts, [
+      { groupId: '55', journalId: '101', category_id: '10', budget_id: '1' },
+    ])
+    assert.equal(result.type, 'update')
+    assert.equal((await AlertMessage.findByOrFail('journal_id', '101')).status, 'handled')
+  })
+
+  test('catégorie sans budget associé : l’alerte reste ouverte', async ({ assert }) => {
+    firefly.journals.set('101', transaction())
+    const alerts = await app.container.make(TransactionAlerts)
+    await alerts.analyzeJournal('101')
+
+    const result = await alerts.assignCategory('101', '12', owner)
+    assert.deepEqual(firefly.puts, [{ groupId: '55', journalId: '101', category_id: '12' }])
+    assert.equal((await AlertMessage.findByOrFail('journal_id', '101')).status, 'pending')
+    if (result.type === 'update') {
+      assert.isTrue(
+        result.message.components!.flat().some((c) => c.kind === 'select' && !c.disabled)
+      )
+    }
   })
 
   test('ignorer : alerte close sans appel à Firefly', async ({ assert }) => {

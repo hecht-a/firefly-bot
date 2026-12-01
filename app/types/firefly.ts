@@ -121,6 +121,17 @@ export interface RuleGroup {
   order?: number
 }
 
+export interface Category {
+  name: string
+  notes?: string | null
+}
+
+/** Champs modifiables d'un journal par le bot. */
+export interface JournalFields {
+  budget_id?: string
+  category_id?: string
+}
+
 export interface RuleTrigger {
   type: string
   value: string
@@ -137,6 +148,8 @@ export interface RuleAction {
 }
 
 export interface Rule {
+  /** Position d'exécution dans le groupe (renvoyée par l'API, optionnelle à la création). */
+  order?: number
   title: string
   rule_group_id: string
   trigger: 'store-journal' | 'update-journal'

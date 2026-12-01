@@ -78,6 +78,30 @@ export class FireflyCatalog {
     return groups.find((g) => g.name === title)?.id ?? null
   }
 
+  /**
+   * Toutes les catégories Firefly (cache 10 min).
+   */
+  async categories(): Promise<NamedRef[]> {
+    return cache.getOrSet({
+      key: 'firefly:categories',
+      ttl: TTL,
+      tags: [TAG],
+      factory: async () => {
+        const categories = await this.firefly.listCategories()
+        return categories.map((c) => ({ id: c.id, name: c.attributes.name }))
+      },
+    })
+  }
+
+  async category(id: string): Promise<NamedRef | null> {
+    return (await this.categories()).find((c) => c.id === id) ?? null
+  }
+
+  async categoryByName(name: string): Promise<NamedRef | null> {
+    const wanted = name.trim().toLowerCase()
+    return (await this.categories()).find((c) => c.name.toLowerCase() === wanted) ?? null
+  }
+
   async invalidate(): Promise<void> {
     await cache.deleteByTag({ tags: [TAG] })
   }

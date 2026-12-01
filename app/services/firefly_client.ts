@@ -6,7 +6,9 @@ import type {
   Bill,
   Budget,
   BudgetLimit,
+  Category,
   ChartDataSet,
+  JournalFields,
   InsightEntry,
   ListResponse,
   Resource,
@@ -171,11 +173,28 @@ export class FireflyClient extends EventEmitter<{
    * Affecte un budget à un journal (sans toucher aux autres splits).
    */
   async setJournalBudget(groupId: string, journalId: string, budgetId: string): Promise<void> {
+    await this.updateJournal(groupId, journalId, { budget_id: budgetId })
+  }
+
+  /**
+   * Modifie un journal (budget, catégorie). Firefly supprime les splits absents
+   * du tableau envoyé : pour un groupe à plusieurs splits, on les renvoie tous.
+   */
+  async updateJournal(groupId: string, journalId: string, fields: JournalFields): Promise<void> {
+    const group = await this.request<SingleResponse<TransactionGroup>>(
+      'GET',
+      `/transactions/${groupId}`
+    )
+    const ids = group.data.attributes.transactions.map((s) => String(s.transaction_journal_id))
+    const others = ids.filter((id) => id !== journalId)
     await this.request('PUT', `/transactions/${groupId}`, {
       body: {
         apply_rules: false,
         fire_webhooks: false,
-        transactions: [{ transaction_journal_id: journalId, budget_id: budgetId }],
+        transactions: [
+          { transaction_journal_id: journalId, ...fields },
+          ...others.map((id) => ({ transaction_journal_id: id })),
+        ],
       },
     })
   }
@@ -226,6 +245,46 @@ export class FireflyClient extends EventEmitter<{
 
   async createRule(rule: Rule): Promise<Resource<Rule>> {
     const res = await this.request<SingleResponse<Rule>>('POST', '/rules', { body: rule })
+    return res.data
+  }
+
+  async updateRule(ruleId: string, rule: Rule & { order?: number }): Promise<void> {
+    await this.request('PUT', `/rules/${ruleId}`, { body: rule })
+  }
+
+  async deleteRule(ruleId: string): Promise<void> {
+    await this.request('DELETE', `/rules/${ruleId}`)
+  }
+
+  async createRuleGroup(title: string, order?: number): Promise<Resource<RuleGroup>> {
+    const res = await this.request<SingleResponse<RuleGroup>>('POST', '/rule-groups', {
+      body: { title, active: true, order },
+    })
+    return res.data
+  }
+
+  /**
+   * Exécute toutes les règles d'un groupe sur une période (rejouable sans risque).
+   */
+  async triggerRuleGroup(groupId: string, params: { start: string; end: string }): Promise<void> {
+    await this.request('POST', `/rule-groups/${groupId}/trigger`, {
+      idempotent: true,
+      query: { start: params.start, end: params.end },
+    })
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Catégories                                                           */
+  /* ------------------------------------------------------------------ */
+
+  async listCategories() {
+    return this.paginate<Category>('/categories')
+  }
+
+  async createCategory(name: string): Promise<Resource<Category>> {
+    const res = await this.request<SingleResponse<Category>>('POST', '/categories', {
+      body: { name },
+    })
     return res.data
   }
 
