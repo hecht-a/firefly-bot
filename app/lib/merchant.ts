@@ -32,28 +32,39 @@ const MULTI_SPACES = /\s+/g
 /**
  * Préfixe bancaire du libellé brut, ou `null` si la description est propre.
  */
-export function rawPrefix(description: string): RawPrefix | null {
+export function rawPrefix(
+  description: string,
+  prefixes: readonly string[] = RAW_PREFIXES
+): string | null {
   const upper = description.trim().toUpperCase()
-  return RAW_PREFIXES.find((prefix) => upper.startsWith(prefix)) ?? null
+  // Le plus long d'abord : « VIREMENT EMIS » avant « VIREMENT ».
+  const sorted = [...prefixes].sort((a, b) => b.length - a.length)
+  return sorted.find((prefix) => upper.startsWith(prefix.toUpperCase())) ?? null
 }
 
 /**
  * Vrai si la description est encore un libellé brut de la banque.
  */
-export function isRawDescription(description: string): boolean {
-  return rawPrefix(description) !== null
+export function isRawDescription(
+  description: string,
+  prefixes: readonly string[] = RAW_PREFIXES
+): boolean {
+  return rawPrefix(description, prefixes) !== null
 }
 
 /**
  * Mot-clé commerçant extrait du libellé brut (sans préfixe, numéro de carte
  * ni date finale). Renvoie la description nettoyée si elle n'est pas brute.
  */
-export function extractMerchant(description: string): string {
+export function extractMerchant(
+  description: string,
+  prefixes: readonly string[] = RAW_PREFIXES
+): string {
   let text = description.trim().replace(MULTI_SPACES, ' ')
   if (CARD_PATTERN.test(text)) {
     text = text.replace(CARD_PATTERN, '')
   } else {
-    const prefix = rawPrefix(text)
+    const prefix = rawPrefix(text, prefixes)
     if (prefix) text = text.slice(prefix.length).trim()
   }
   return text.replace(TRAILING_DATE, '').trim()

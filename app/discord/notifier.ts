@@ -11,8 +11,19 @@ export interface SentMessage {
 
 export interface NotifierConfig {
   token: Secret<string>
-  channels: Record<ChannelKey, string>
+  /** Salon Discord d'une destination (réglage à chaud, `/config salon`). */
+  resolveChannel: (key: ChannelKey) => Promise<string | null>
   logger: Logger
+}
+
+/**
+ * Salon de destination pas encore configuré.
+ */
+export class ChannelNotConfiguredError extends Error {
+  constructor(readonly channel: ChannelKey) {
+    super(`Salon « ${channel} » non configuré : utiliser /config salon`)
+    this.name = 'ChannelNotConfiguredError'
+  }
 }
 
 /**
@@ -28,15 +39,17 @@ export class Notifier {
     this.#rest = new REST({ version: '10' }).setToken(config.token.release())
   }
 
-  channelId(key: ChannelKey): string {
-    return this.config.channels[key]
+  async channelId(key: ChannelKey): Promise<string> {
+    const id = await this.config.resolveChannel(key)
+    if (!id) throw new ChannelNotConfiguredError(key)
+    return id
   }
 
   /**
    * Poste un message ; renvoie ses identifiants pour pouvoir l'éditer plus tard.
    */
   async send(message: OutgoingMessage): Promise<SentMessage> {
-    const channelId = this.channelId(message.channel)
+    const channelId = await this.channelId(message.channel)
     const result = (await this.#rest.post(Routes.channelMessages(channelId), {
       body: renderMessage(message),
       files: message.files?.map((file) => ({ name: file.name, data: file.data })),

@@ -7,6 +7,7 @@ import { ErrorReporter } from '#services/error_reporter'
 import { Colors } from '#types/messages'
 import { transition } from '#services/firefly_availability'
 import { ImporterClient } from '#services/importer_client'
+import { SettingsService } from '#services/settings_service'
 
 /**
  * Services disponibles dans tous les environnements (serveur, Ace, tests) :
@@ -16,9 +17,17 @@ export default class FireflyProvider {
   constructor(protected app: ApplicationService) {}
 
   register() {
+    // Une seule instance par process : son cache court partage les réglages.
+    this.app.container.singleton(SettingsService, () => new SettingsService())
+
     this.app.container.singleton(Notifier, async (resolver) => {
       const logger = await resolver.make('logger')
-      return new Notifier({ token: env.get('DISCORD_TOKEN'), channels: botConfig.channels, logger })
+      const settings = await resolver.make(SettingsService)
+      return new Notifier({
+        token: env.get('DISCORD_TOKEN'),
+        resolveChannel: async (key) => (await settings.get('channels'))[key],
+        logger,
+      })
     })
 
     this.app.container.singleton(ErrorReporter, async (resolver) => {

@@ -1,6 +1,6 @@
 import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
-import botConfig from '#config/bot'
+import { SettingsService } from '#services/settings_service'
 import { Notifier } from '#discord/notifier'
 import type { InteractionUser } from '#discord/types'
 import {
@@ -32,11 +32,15 @@ export type Classification =
  * Classe un retrait : à trier (sans budget ou libellé brut), grosse dépense
  * propre (≥ seuil) ou rien à signaler. Les autres types ne sont jamais signalés.
  */
-export function classify(transaction: Transaction, threshold: number): Classification {
+export function classify(
+  transaction: Transaction,
+  threshold: number,
+  rawPrefixes?: readonly string[]
+): Classification {
   if (transaction.type !== 'withdrawal') return { kind: 'clean' }
   const reasons: AlertReason[] = []
   if (!transaction.budget_id) reasons.push('no_budget')
-  if (isRawDescription(transaction.description)) reasons.push('raw_label')
+  if (isRawDescription(transaction.description, rawPrefixes)) reasons.push('raw_label')
   if (reasons.length > 0) return { kind: 'review', reasons }
   const amount = Math.abs(Number.parseFloat(transaction.amount) || 0)
   return amount >= threshold ? { kind: 'large' } : { kind: 'clean' }
@@ -60,7 +64,8 @@ export default class TransactionAlerts {
   constructor(
     private readonly firefly: FireflyClient,
     private readonly notifier: Notifier,
-    private readonly catalog: FireflyCatalog
+    private readonly catalog: FireflyCatalog,
+    private readonly settings: SettingsService
   ) {}
 
   /**
@@ -124,14 +129,15 @@ export default class TransactionAlerts {
    */
   async process(transaction: Transaction): Promise<boolean> {
     if (transaction.type !== 'withdrawal') return false
-    const classification = classify(transaction, botConfig.alertThreshold)
+    const { alertThreshold, bankRawPrefixes } = await this.settings.all()
+    const classification = classify(transaction, alertThreshold, bankRawPrefixes)
     if (!(await this.markSeen(transaction, OUTCOMES[classification.kind]))) return false
     if (classification.kind === 'clean') return false
 
     const message =
       classification.kind === 'review'
         ? pendingAlert(transaction, await this.choices(), classification.reasons)
-        : largeExpenseAlert(transaction, botConfig.alertThreshold)
+        : largeExpenseAlert(transaction, alertThreshold)
 
     let sent
     try {
@@ -264,7 +270,8 @@ export default class TransactionAlerts {
   private async pendingMessage(journalId: string): Promise<Message> {
     const transaction = await this.firefly.getJournal(journalId)
     if (!transaction) return deletedAlert('Catégorie modifiée', '—')
-    const classification = classify(transaction, botConfig.alertThreshold)
+    const { alertThreshold, bankRawPrefixes } = await this.settings.all()
+    const classification = classify(transaction, alertThreshold, bankRawPrefixes)
     const reasons = classification.kind === 'review' ? classification.reasons : []
     return pendingAlert(transaction, await this.choices(), reasons)
   }

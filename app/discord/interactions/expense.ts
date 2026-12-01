@@ -1,5 +1,6 @@
 import app from '@adonisjs/core/services/app'
-import botConfig, { transactionUrl } from '#config/bot'
+import { transactionUrl } from '#config/bot'
+import { SettingsService } from '#services/settings_service'
 import { FireflyApiError, FireflyClient } from '#services/firefly_client'
 import { FireflyCatalog, type NamedRef } from '#services/firefly_catalog'
 import { formatEuro } from '#lib/format'
@@ -72,12 +73,15 @@ export const commands: SlashCommand[] = [
       const catalog = await app.container.make(FireflyCatalog)
       const firefly = await app.container.make(FireflyClient)
 
-      const account = (await catalog.assetAccounts()).find(
-        (a) => a.name === botConfig.checkingAccount
-      )
+      const settings = await app.container.make(SettingsService)
+      const checkingAccount = await settings.get('checkingAccount')
+      if (!checkingAccount) {
+        return warning('Aucun compte courant configuré : utilise /config compte-courant.')
+      }
+      const account = (await catalog.assetAccounts()).find((a) => a.name === checkingAccount)
       if (!account) {
         return warning(
-          `Compte « ${botConfig.checkingAccount} » introuvable dans Firefly (variable CHECKING_ACCOUNT).`
+          `Compte « ${checkingAccount} » introuvable dans Firefly : vérifie /config compte-courant.`
         )
       }
 

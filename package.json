@@ -22,6 +22,7 @@
     "#features/*": "./app/features/*.js",
     "#embeds/*": "./app/embeds/*.js",
     "#charts/*": "./app/charts/*.js",
+    "#settings/*": "./app/settings/*.js",
     "#jobs/*": "./app/jobs/*.js",
     "#discord/*": "./app/discord/*.js",
     "#lib/*": "./app/lib/*.js",

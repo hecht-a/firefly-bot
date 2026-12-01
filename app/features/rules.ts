@@ -1,5 +1,5 @@
 import { inject } from '@adonisjs/core'
-import botConfig from '#config/bot'
+import { SettingsService } from '#services/settings_service'
 import { FireflyClient } from '#services/firefly_client'
 import { FireflyCatalog } from '#services/firefly_catalog'
 import { CARD_PAYMENT_PREFIX, rawPrefix } from '#lib/merchant'
@@ -42,6 +42,8 @@ export interface RuleRequest {
    * Absent : paiement carte (cas du tri hebdomadaire).
    */
   rawDescription?: string
+  /** Débuts des libellés bruts de la banque (réglage `bankRawPrefixes`). */
+  rawPrefixes?: readonly string[]
   /** Période sur laquelle appliquer les règles juste après leur création. */
   applyOn: Period
 }
@@ -63,16 +65,21 @@ export interface CreatedRules {
 export class RuleCreator {
   constructor(
     private readonly firefly: FireflyClient,
-    private readonly catalog: FireflyCatalog
+    private readonly catalog: FireflyCatalog,
+    private readonly settings: SettingsService
   ) {}
 
   async create(request: RuleRequest): Promise<CreatedRules> {
-    const labelsGroupId = await this.groupId(botConfig.ruleGroups.labels)
-    const labels = await this.ensureRule(labelsGroupId, labelsRule(labelsGroupId, request))
+    const { ruleGroups, bankRawPrefixes } = await this.settings.all()
+    const labelsGroupId = await this.groupId(ruleGroups.labels)
+    const labels = await this.ensureRule(
+      labelsGroupId,
+      labelsRule(labelsGroupId, { rawPrefixes: bankRawPrefixes, ...request })
+    )
 
     let budgets: { id: string; created: boolean } | null = null
     if (request.budgetName) {
-      const budgetsGroupId = await this.groupId(botConfig.ruleGroups.budgets)
+      const budgetsGroupId = await this.groupId(ruleGroups.budgets)
       budgets = await this.ensureRule(
         budgetsGroupId,
         budgetRule(budgetsGroupId, request.cleanName, request.budgetName)
@@ -114,7 +121,9 @@ export class RuleCreator {
  * Règle de renommage (groupe Libellés).
  */
 export function labelsRule(groupId: string, request: RuleRequest): Rule {
-  const prefix = request.rawDescription ? rawPrefix(request.rawDescription) : CARD_PAYMENT_PREFIX
+  const prefix = request.rawDescription
+    ? rawPrefix(request.rawDescription, request.rawPrefixes)
+    : CARD_PAYMENT_PREFIX
   const triggers = [
     ...(prefix ? [trigger('description_starts', prefix)] : []),
     trigger('description_contains', request.keyword),

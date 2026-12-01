@@ -1,7 +1,7 @@
 import { inject } from '@adonisjs/core'
 import { FireflyApiError, FireflyClient } from '#services/firefly_client'
 import { FireflyCatalog } from '#services/firefly_catalog'
-import botConfig from '#config/bot'
+import { SettingsService } from '#services/settings_service'
 import cache from '@adonisjs/cache/services/main'
 import { currentMonth, monthPeriod, previousMonth, type Period } from '#lib/period'
 import { monthlyReportMessage } from '#embeds/monthly_report'
@@ -185,7 +185,8 @@ function breakdown(
 export default class MonthlyReport {
   constructor(
     private readonly firefly: FireflyClient,
-    private readonly catalog: FireflyCatalog
+    private readonly catalog: FireflyCatalog,
+    private readonly settings: SettingsService
   ) {}
 
   /** `month` au format AAAA-MM. */
@@ -297,7 +298,7 @@ export default class MonthlyReport {
 
   private async savings(period: Period): Promise<number> {
     const accounts = await this.catalog.assetAccounts()
-    const names = botConfig.savingsAccounts
+    const names = await this.settings.get('savingsAccounts')
     const transfers = new Map<string, Transaction[]>()
     for (const account of accounts.filter((a) => names.includes(a.name))) {
       transfers.set(

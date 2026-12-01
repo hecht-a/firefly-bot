@@ -1,5 +1,5 @@
 import { inject } from '@adonisjs/core'
-import botConfig from '#config/bot'
+import { SettingsService } from '#services/settings_service'
 import BotState from '#models/bot_state'
 import { Notifier } from '#discord/notifier'
 import { daysBetween, today } from '#lib/period'
@@ -34,11 +34,16 @@ export function consentState(todayDate: string, expires: string): ConsentState {
  */
 @inject()
 export default class ConsentReminder {
-  constructor(private readonly notifier: Notifier) {}
+  constructor(
+    private readonly notifier: Notifier,
+    private readonly settings: SettingsService
+  ) {}
 
   /** Envoie le rappel s'il est dû et pas déjà envoyé ; renvoie vrai si envoyé. */
   async run(): Promise<boolean> {
-    const expires = botConfig.consentExpires
+    const expires = await this.settings.get('consentExpires')
+    // Pas de date configurée (banque sans consentement, ou /config consentement vide).
+    if (!expires) return false
     const todayDate = today()
     const state = consentState(todayDate, expires)
     if (state === 'ok') return false

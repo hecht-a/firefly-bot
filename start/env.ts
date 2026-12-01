@@ -45,6 +45,14 @@ function optionalHttpUrl(key: string, value?: string): string | undefined {
 /**
  * Date au format AAAA-MM-JJ.
  */
+function optionalSnowflake(key: string, value?: string): string | undefined {
+  return value ? snowflake(key, value) : undefined
+}
+
+function optionalIsoDate(key: string, value?: string): string | undefined {
+  return value ? isoDate(key, value) : undefined
+}
+
 function isoDate(key: string, value?: string): string {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
     throw new Error(`${key} doit être une date au format AAAA-MM-JJ`)
@@ -71,9 +79,10 @@ export default await Env.create(new URL('../', import.meta.url), {
   DISCORD_TOKEN: Env.schema.secret(),
   DISCORD_GUILD_ID: snowflake,
   DISCORD_OWNER_ID: snowflake,
-  CHANNEL_FINANCES: snowflake,
-  CHANNEL_REPORTS: snowflake,
-  CHANNEL_LOGS: snowflake,
+  // Salons : valeurs initiales, ensuite modifiables avec /config
+  CHANNEL_FINANCES: optionalSnowflake,
+  CHANNEL_REPORTS: optionalSnowflake,
+  CHANNEL_LOGS: optionalSnowflake,
 
   // Firefly III
   FIREFLY_URL: httpUrl,
@@ -82,10 +91,11 @@ export default await Env.create(new URL('../', import.meta.url), {
   FIREFLY_WEBHOOK_SECRET: Env.schema.secret.optional(),
   FIREFLY_WEBHOOK_URL: optionalHttpUrl,
 
-  // Métier
-  ALERT_THRESHOLD: Env.schema.number(),
-  SAVINGS_ACCOUNTS: Env.schema.string(),
-  CONSENT_EXPIRES: isoDate,
+  // Métier : valeurs initiales seulement, reprises en base au premier
+  // démarrage puis modifiables à chaud avec /config.
+  ALERT_THRESHOLD: Env.schema.number.optional(),
+  SAVINGS_ACCOUNTS: Env.schema.string.optional(),
+  CONSENT_EXPIRES: optionalIsoDate,
   CHECKING_ACCOUNT: Env.schema.string.optional(),
 
   // Data importer (import forcé via /import) : sans secret, la commande est désactivée

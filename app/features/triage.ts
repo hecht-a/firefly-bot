@@ -1,5 +1,5 @@
 import { inject } from '@adonisjs/core'
-import botConfig from '#config/bot'
+import { SettingsService } from '#services/settings_service'
 import { FireflyClient } from '#services/firefly_client'
 import { FireflyCatalog } from '#services/firefly_catalog'
 import { cardMerchant, isRawDescription } from '#lib/merchant'
@@ -24,11 +24,13 @@ const UNKNOWN_SOURCE = '(unknown source)'
 export default class Triage {
   constructor(
     private readonly firefly: FireflyClient,
-    private readonly catalog: FireflyCatalog
+    private readonly catalog: FireflyCatalog,
+    private readonly settings: SettingsService
   ) {}
 
   async build(): Promise<OutgoingMessage> {
     const period = lastDays(TRIAGE_DAYS)
+    const prefixes = await this.settings.get('bankRawPrefixes')
     const [withdrawals, deposits] = await Promise.all([
       this.firefly.listTransactions({ type: 'withdrawal', ...period }),
       this.firefly.listTransactions({ type: 'deposit', ...period }),
@@ -39,7 +41,7 @@ export default class Triage {
       days: TRIAGE_DAYS,
       since: period.start,
       noBudget: transactions.filter((t) => t.type === 'withdrawal' && !t.budget_id),
-      raw: transactions.filter((t) => isRawDescription(t.description)),
+      raw: transactions.filter((t) => isRawDescription(t.description, prefixes)),
       unknown: transactions.filter(
         (t) => t.destination_name === UNKNOWN_DESTINATION || t.source_name === UNKNOWN_SOURCE
       ),
@@ -63,7 +65,8 @@ export default class Triage {
    * Mots-clés déjà couverts par une règle `description_contains` du groupe Libellés.
    */
   private async coveredKeywords(): Promise<Set<string>> {
-    const groupId = await this.catalog.ruleGroupId(botConfig.ruleGroups.labels)
+    const { labels } = await this.settings.get('ruleGroups')
+    const groupId = await this.catalog.ruleGroupId(labels)
     if (!groupId) return new Set()
     const rules = await this.firefly.listRulesInGroup(groupId)
     return new Set(

@@ -3,6 +3,7 @@ import botConfig from '#config/bot'
 import ManualImportService, { ephemeral } from '#features/manual_import'
 import ManualImportJob from '#jobs/manual_import_job'
 import ManualImport from '#models/manual_import'
+import { SettingsService } from '#services/settings_service'
 import type { SlashCommand } from '#discord/types'
 import { Colors } from '#types/messages'
 
@@ -29,9 +30,11 @@ export const commands: SlashCommand[] = [
         throw error
       }
 
+      const settings = await app.container.make(SettingsService)
+      const logsChannel = (await settings.get('channels')).logs
       return ephemeral(
         `📥 Import lancé (${reservation.usedToday}/${botConfig.importer.maxPerDay} aujourd’hui). ` +
-          `Résultat dans <#${botConfig.channels.logs}> d’ici quelques minutes.`,
+          `Résultat dans ${logsChannel ? `<#${logsChannel}>` : '#firefly-logs'} d’ici quelques minutes.`,
         Colors.info
       )
     },
