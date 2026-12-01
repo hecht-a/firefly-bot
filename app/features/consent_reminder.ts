@@ -35,7 +35,7 @@ export default class ConsentReminder {
   /** Envoie le rappel s'il est dû et pas déjà envoyé ; renvoie vrai si envoyé. */
   async run(): Promise<boolean> {
     const expires = await this.settings.get('consentExpires')
-    // Pas de date configurée (banque sans consentement, ou /config consentement vide).
+    // Pas de date configurée (banque sans consentement, ou /config consent vide).
     if (!expires) return false
     const todayDate = today()
     const state = consentState(todayDate, expires)

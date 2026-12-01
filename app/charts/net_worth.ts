@@ -36,7 +36,7 @@ export function netWorthSeries(
 }
 
 /**
- * `/solde` : évolution du patrimoine net.
+ * `/balance` : évolution du patrimoine net.
  */
 export function netWorthChartConfig(
   points: NetWorthPoint[],

@@ -50,7 +50,7 @@ export default class CategorySync {
     // (ex. base pas encore initialisée).
     if (config.categories.length === 0 && managed.length > 0) throw new CategoryError('emptySync')
 
-    // Règles gérées restées dans un ancien groupe (après /config groupes categories) :
+    // Règles gérées restées dans un ancien groupe (après /config groups categories) :
     // elles seraient en double avec celles du nouveau groupe.
     const strays: { id: string; title: string; group: string }[] = []
     for (const other of groups.filter((g) => g.id !== group?.id)) {

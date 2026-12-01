@@ -7,13 +7,13 @@ Bot Discord interactif pour [Firefly III](https://www.firefly-iii.org/). Il remp
 - **F3** Abonnements : prix changé, paiement manquant
 - **F4** Tri hebdomadaire (dimanche 10:12) avec création de règles en un clic
 - **F5** Rapport mensuel (le 1er à 08:40) dans `#rapports`
-- **F6** Commandes `/solde`, `/budgets`, `/rapport [mois]`, `/trier`, `/check`, `/depense`, `/import`
+- **F6** Commandes `/balance`, `/budgets`, `/report [month]`, `/sort`, `/check`, `/expense`, `/import` (noms français : voir [Commandes slash](#commandes-slash))
 - **F7** Résultat de l'import du soir, pannes de l'API, rappel du consentement bancaire
 
 Graphiques intégrés aux embeds (PNG dessinés par le bot, thème clair) :
 - `/budgets` : dépensé par rapport à la limite, avec les seuils 80 % et 100 % ;
-- `/solde` : patrimoine net sur 12 mois ;
-- `/rapport` et rapport mensuel : répartition par budget, tendance sur 6 mois ;
+- `/balance` : patrimoine net sur 12 mois ;
+- `/report` et rapport mensuel : répartition par budget, tendance sur 6 mois ;
 - alerte de budget : dépense cumulée du mois face au rythme régulier.
 
 Stack : AdonisJS v7 (TypeScript, Node 26), discord.js v14, Lucid + SQLite, `@adonisjs/queue` (driver base de données), `@adonisjs/cache`, Chart.js rendu côté serveur avec `@napi-rs/canvas` (police Inter embarquée, licence OFL dans `resources/fonts`).
@@ -41,7 +41,7 @@ Stack : AdonisJS v7 (TypeScript, Node 26), discord.js v14, Lucid + SQLite, `@ado
 - **Planning.** Il est enregistré par le serveur (`start/scheduler.ts`) et exécuté par le worker.
 - **Aucun état en mémoire.** Les boutons encodent leur cible (`budget:<journalId>`, `rule:<journalId>`…) et continuent de fonctionner après un redémarrage.
 - **Organisation du code.** `app/features` contient la logique métier, sans discord.js. `app/discord` contient l'adaptateur (rendu, gateway, routage des interactions).
-- **Langue.** Les messages Discord existent en français (défaut) et en anglais : réglage à chaud `/config langue`, montants dans la devise de `/config devise`. Textes dans `resources/lang/<fr|en>/*.json` (syntaxe ICU, `@adonisjs/i18n`) ; `translator()` (`app/lib/i18n.ts`) fournit les textes et les formats (montants, dates, mois, pourcentages). Les commandes slash gardent leurs noms français ; Discord affiche les noms et descriptions anglais (`commands.json`) aux membres dont le client est en anglais. Les journaux techniques et les commandes Ace restent en français.
+- **Langue.** Les messages Discord existent en français (défaut) et en anglais : réglage à chaud `/config language`, montants dans la devise de `/config currency`. Textes dans `resources/lang/<fr|en>/*.json` (syntaxe ICU, `@adonisjs/i18n`) ; `translator()` (`app/lib/i18n.ts`) fournit les textes et les formats (montants, dates, mois, pourcentages). Les commandes slash, sous-commandes et options ont des noms anglais par défaut (ceux du code, que Discord renvoie toujours dans les interactions) ; Discord affiche les noms et descriptions français (`resources/lang/fr/commands.json`) aux membres dont le client est en français. Les journaux techniques et les commandes Ace restent en français.
 
 ## 1. Créer l'application Discord
 
@@ -78,7 +78,7 @@ Toutes les variables sont validées au démarrage (`start/env.ts`). Si une varia
 | `FIREFLY_WEBHOOK_SECRET` | secret | Optionnel : voir [Webhook](#4-webhook-firefly) |
 | `ALERT_THRESHOLD` | `100` | Seuil des grosses dépenses (€) |
 | `SAVINGS_ACCOUNTS` | `Livret A,Carré mauve (PEL),PEA,PER,CTO` | Comptes d'épargne du rapport |
-| `CHECKING_ACCOUNT` | `Compte Courant Crédit Agricole` | Optionnel : compte de `/depense` |
+| `CHECKING_ACCOUNT` | `Compte Courant Crédit Agricole` | Optionnel : compte de `/expense` |
 | `CONSENT_EXPIRES` | `2027-02-25` | Expiration du consentement bancaire |
 | `IMPORTER_SECRET` | secret | Optionnel : active `/import` (même valeur que `AUTO_IMPORT_SECRET` du data importer) |
 | `IMPORTER_URL` | `http://firefly_iii_importer:8080` | Optionnel : data importer, en interne |
@@ -210,6 +210,22 @@ sudo install -m 755 deploy/firefly-import.sh /usr/local/bin/firefly-import.sh
    - il lance ensuite un passage F1 à F3.
 2. Retirer les crons de `firefly-notify.py` (`alerts`, `report`, `triage`) : le planning du worker les remplace.
 3. Les scripts d'origine sont conservés pour référence dans `docs/legacy/`.
+
+## Commandes slash
+
+Nom anglais par défaut, nom affiché aux clients Discord en français entre parenthèses.
+
+| Commande | Effet |
+| --- | --- |
+| `/balance` (`/solde`) | Soldes et patrimoine net |
+| `/budgets` (`/budgets`) | État des budgets du mois |
+| `/report [month]` (`/rapport [mois]`) | Rapport mensuel |
+| `/sort` (`/trier`) | Tri hebdomadaire immédiat |
+| `/check` (`/check`) | Passage F1 à F3 immédiat |
+| `/expense` (`/depense`) | Retrait manuel (paiement en espèces) |
+| `/import` (`/import`) | Import bancaire forcé |
+| `/config` (`/config`) | Réglages (admins) : `show` (`voir`), `channel` (`salon`), `role`, `threshold` (`seuil`), `language` (`langue`), `currency` (`devise`), `savings` (`epargne`), `checking-account` (`compte-courant`), `consent` (`consentement`), `groups` (`groupes`), `schedule` (`horaire`), `prefixes` |
+| `/category` (`/categorie`) | Catégories (admins) : `list` (`liste`), `show` (`voir`), `add` (`ajouter`), `remove` (`supprimer`), `budget`, `fallback` (`repli`), `attach` (`rattacher`), `detach` (`detacher`), `sync`, `suggestions` |
 
 ## Commandes Ace
 

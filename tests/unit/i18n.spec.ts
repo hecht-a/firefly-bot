@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from '@japa/runner'
+import { ApplicationCommandOptionType } from 'discord.js'
 import app from '@adonisjs/core/services/app'
 import { createTranslator } from '#lib/i18n'
 import { budgetAlertMessage } from '#embeds/budget_alert'
@@ -206,30 +207,34 @@ test.group('i18n / messages', () => {
 })
 
 test.group('i18n / commandes slash', () => {
-  test('noms et descriptions localisés en anglais', async ({ assert }) => {
+  interface ApiItem {
+    name: string
+    description?: string
+    name_localizations?: Record<string, string | null> | null
+    description_localizations?: Record<string, string | null> | null
+    options?: unknown[]
+    type?: number
+  }
+
+  test('noms par défaut anglais, traduits en français', async ({ assert }) => {
     const { commands } = await loadInteractions()
     const body = buildCommandsBody(commands)
     const byName = new Map(body.map((c) => [c.name, c]))
 
-    // Noms par défaut français inchangés.
-    for (const name of ['solde', 'rapport', 'trier', 'depense', 'config', 'categorie']) {
+    for (const name of ['balance', 'report', 'sort', 'expense', 'config', 'category']) {
       assert.isTrue(byName.has(name), name)
     }
-    assert.equal(byName.get('solde')!.name_localizations!['en-US'], 'balance')
-    assert.equal(byName.get('categorie')!.name_localizations!['en-GB'], 'category')
+    assert.equal(byName.get('balance')!.name_localizations!.fr, 'solde')
+    assert.equal(byName.get('category')!.name_localizations!.fr, 'categorie')
+    assert.equal(byName.get('balance')!.description, 'Balance of each account and net worth')
     assert.equal(
-      byName.get('solde')!.description_localizations!['en-US'],
-      'Balance of each account and net worth'
+      byName.get('balance')!.description_localizations!.fr,
+      'Solde de chaque compte et patrimoine net'
     )
 
     const validName = /^[-_a-z0-9]{1,32}$/
-    const check = (item: {
-      name: string
-      description?: string
-      name_localizations?: Record<string, string | null> | null
-      description_localizations?: Record<string, string | null> | null
-      options?: unknown[]
-    }) => {
+    const check = (item: ApiItem) => {
+      assert.match(item.name, validName, item.name)
       for (const locale of ['en-US', 'en-GB', 'fr']) {
         assert.match(item.name_localizations?.[locale] ?? '', validName, `${item.name} ${locale}`)
         const description = item.description_localizations?.[locale] ?? ''
@@ -238,32 +243,62 @@ test.group('i18n / commandes slash', () => {
           `${item.name} ${locale}`
         )
       }
-      for (const option of (item.options ?? []) as (typeof item)[]) check(option)
+      for (const option of (item.options ?? []) as ApiItem[]) check(option)
     }
     for (const command of body) check(command)
 
-    const config = byName.get('config')!
-    const subcommands = (config.options ?? []) as {
-      name: string
-      name_localizations: Record<string, string>
-    }[]
+    const subcommands = (byName.get('config')!.options ?? []) as ApiItem[]
     assert.equal(
-      subcommands.find((s) => s.name === 'compte-courant')!.name_localizations['en-US'],
-      'checking-account'
+      subcommands.find((s) => s.name === 'checking-account')!.name_localizations!.fr,
+      'compte-courant'
     )
+  })
+
+  test('chaque nom par défaut est le nom anglais de commands.json, avec sa traduction fr', async ({
+    assert,
+  }) => {
+    const en = (await languageFiles('en')).get('commands.json')!
+    const fr = (await languageFiles('fr')).get('commands.json')!
+    const { commands } = await loadInteractions()
+    const body = buildCommandsBody(commands) as ApiItem[]
+
+    const expectNames = (item: ApiItem, path: string) => {
+      assert.equal(en[`${path}.name`], item.name, `${path} (en)`)
+      assert.isDefined(fr[`${path}.name`], `${path} (fr)`)
+      assert.equal(item.name_localizations?.fr, fr[`${path}.name`], `${path} (fr)`)
+    }
+    const expectOptions = (options: ApiItem[], ownPath: string, sharedPath: string) => {
+      for (const option of options) {
+        const own = `${ownPath}.options.${option.name}`
+        expectNames(option, en[`${own}.name`] ? own : `${sharedPath}.options.${option.name}`)
+      }
+    }
+
+    for (const command of body) {
+      const path = command.name
+      expectNames(command, path)
+      const options = (command.options ?? []) as ApiItem[]
+      const subcommands = options.filter((o) => o.type === ApplicationCommandOptionType.Subcommand)
+      if (!subcommands.length) expectOptions(options, path, path)
+      for (const sub of subcommands) {
+        const subPath = `${path}.subcommands.${sub.name}`
+        expectNames(sub, subPath)
+        expectOptions((sub.options ?? []) as ApiItem[], subPath, path)
+      }
+    }
   })
 
   test('choix traduits', async ({ assert }) => {
     const { commands } = await loadInteractions()
     const config = buildCommandsBody(commands).find((c) => c.name === 'config')!
-    const epargne = (config.options as any[]).find((s) => s.name === 'epargne')
-    const action = epargne.options.find((o: any) => o.name === 'action')
+    const savings = (config.options as any[]).find((s) => s.name === 'savings')
+    const action = savings.options.find((o: any) => o.name === 'action')
     assert.deepEqual(
-      action.choices.map((c: any) => [c.value, c.name, c.name_localizations['en-US']]),
+      action.choices.map((c: any) => [c.value, c.name, c.name_localizations.fr]),
       [
-        ['ajouter', 'ajouter', 'add'],
-        ['retirer', 'retirer', 'remove'],
-        ['vider', 'vider', 'clear'],
+        ['add', 'add', 'ajouter'],
+        ['remove', 'remove', 'retirer'],
+        ['clear', 'clear', 'vider'],
       ]
     )
   })

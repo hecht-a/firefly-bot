@@ -7,7 +7,7 @@ import { translator } from '#lib/i18n'
 
 export const commands: SlashCommand[] = [
   {
-    name: 'trier',
+    name: 'sort',
     ephemeral: true,
     async handle() {
       const triage = await app.container.make(Triage)

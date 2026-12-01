@@ -25,15 +25,15 @@ import type { CommandContext, SlashCommand } from '#discord/types'
 
 /** Valeurs (internes) de l'option `action` ; libellés traduits dans commands.json. */
 const ACTIONS = {
-  add: 'ajouter',
-  remove: 'retirer',
-  clear: 'vider',
-  reset: 'reinitialiser',
+  add: 'add',
+  remove: 'remove',
+  clear: 'clear',
+  reset: 'reset',
 } as const
 
 const CHANNEL_KEYS = ['finances', 'reports', 'logs'] as const
 const RULE_GROUP_KEYS = ['labels', 'budgets', 'categories'] as const
-/** Ordre du récapitulatif `/config voir`. */
+/** Ordre du récapitulatif `/config show`. */
 const OVERVIEW_KEYS: SettingKey[] = [
   'channels',
   'actorRoleId',
@@ -176,7 +176,7 @@ async function save<K extends SettingKey>(
       throw error
     }
   }
-  // Relu après l'enregistrement : `/config langue` répond déjà dans la nouvelle langue.
+  // Relu après l'enregistrement : `/config language` répond déjà dans la nouvelle langue.
   const tr = await translator()
   return embedsReply([
     {
@@ -238,13 +238,13 @@ function editList(
 type Handler = (ctx: CommandContext, tr: Translator) => Promise<InteractionResult>
 
 const subcommandHandlers: Record<string, Handler> = {
-  async 'voir'(_ctx, tr) {
+  async 'show'(_ctx, tr) {
     return overview(await (await app.container.make(SettingsService)).all(), tr)
   },
 
-  async 'salon'(ctx) {
+  async 'channel'(ctx) {
     const type = text(ctx.options.type) as keyof BotSettings['channels']
-    const channels = { ...(await current('channels')), [type]: text(ctx.options.salon) || null }
+    const channels = { ...(await current('channels')), [type]: text(ctx.options.channel) || null }
     return save(ctx, 'channels', channels)
   },
 
@@ -255,21 +255,21 @@ const subcommandHandlers: Record<string, Handler> = {
     return save(ctx, 'actorRoleId', roleId)
   },
 
-  async 'seuil'(ctx) {
-    return save(ctx, 'alertThreshold', Number(ctx.options.montant))
+  async 'threshold'(ctx) {
+    return save(ctx, 'alertThreshold', Number(ctx.options.amount))
   },
 
-  async 'langue'(ctx) {
-    return save(ctx, 'locale', text(ctx.options.langue) as BotSettings['locale'])
+  async 'language'(ctx) {
+    return save(ctx, 'locale', text(ctx.options.language) as BotSettings['locale'])
   },
 
-  async 'devise'(ctx) {
-    return save(ctx, 'currency', text(ctx.options.devise).toUpperCase())
+  async 'currency'(ctx) {
+    return save(ctx, 'currency', text(ctx.options.currency).toUpperCase())
   },
 
-  async 'epargne'(ctx, tr) {
+  async 'savings'(ctx, tr) {
     const action = text(ctx.options.action)
-    let account = text(ctx.options.compte)
+    let account = text(ctx.options.account)
     if (action !== ACTIONS.clear && !account) return warningReply(tr.t('config.accountRequired'))
     if (action === ACTIONS.add) {
       const found = await findAssetAccount(account)
@@ -281,29 +281,29 @@ const subcommandHandlers: Record<string, Handler> = {
     return save(ctx, 'savingsAccounts', updated)
   },
 
-  async 'compte-courant'(ctx, tr) {
-    const account = text(ctx.options.compte)
+  async 'checking-account'(ctx, tr) {
+    const account = text(ctx.options.account)
     if (!account) return warningReply(tr.t('config.accountRequired'))
     const found = await findAssetAccount(account)
     if (!found) return warningReply(tr.t('config.accountNotFound', { name: account }))
     return save(ctx, 'checkingAccount', found)
   },
 
-  async 'consentement'(ctx, tr) {
-    if (ctx.options.aucun === 'true') return save(ctx, 'consentExpires', null)
+  async 'consent'(ctx, tr) {
+    if (ctx.options.none === 'true') return save(ctx, 'consentExpires', null)
     const date = text(ctx.options.date)
     if (!date) return warningReply(tr.t('config.consentRequired'))
     return save(ctx, 'consentExpires', date)
   },
 
-  async 'groupes'(ctx) {
+  async 'groups'(ctx) {
     const type = text(ctx.options.type) as keyof BotSettings['ruleGroups']
-    const groups = { ...(await current('ruleGroups')), [type]: text(ctx.options.nom) }
+    const groups = { ...(await current('ruleGroups')), [type]: text(ctx.options.name) }
     return save(ctx, 'ruleGroups', groups)
   },
 
-  async 'horaire'(ctx, tr) {
-    const task = text(ctx.options.tache) as ScheduledTask
+  async 'schedule'(ctx, tr) {
+    const task = text(ctx.options.task) as ScheduledTask
     const cron = text(ctx.options.cron).replace(/\s+/g, ' ')
     if (!isValidCron(cron)) return warningReply(tr.t('config.invalidCron', { cron }))
     const schedule = { ...(await current('schedule')), [task]: cron }
@@ -312,7 +312,7 @@ const subcommandHandlers: Record<string, Handler> = {
 
   async 'prefixes'(ctx, tr) {
     const action = text(ctx.options.action)
-    const prefix = text(ctx.options.prefixe)
+    const prefix = text(ctx.options.prefix)
     if (action !== ACTIONS.reset && !prefix) return warningReply(tr.t('config.prefixRequired'))
     const updated = editList(
       await current('bankRawPrefixes'),
@@ -333,7 +333,7 @@ const subcommandHandlers: Record<string, Handler> = {
 /** Choix dont le libellé est traduit dans commands.json (`….choices.<valeur>`). */
 const choices = (values: readonly string[]) => values.map((value) => ({ name: value, value }))
 
-const accountOption = { name: 'compte', type: 'string', autocomplete: true } as const
+const accountOption = { name: 'account', type: 'string', autocomplete: true } as const
 
 export const commands: SlashCommand[] = [
   {
@@ -341,29 +341,29 @@ export const commands: SlashCommand[] = [
     access: 'admin',
     ephemeral: true,
     subcommands: [
-      { name: 'voir' },
+      { name: 'show' },
       {
-        name: 'salon',
+        name: 'channel',
         options: [
           { name: 'type', type: 'string', required: true, choices: choices(CHANNEL_KEYS) },
-          { name: 'salon', type: 'channel', required: true },
+          { name: 'channel', type: 'channel', required: true },
         ],
       },
       { name: 'role', options: [{ name: 'role', type: 'role' }] },
       {
-        name: 'seuil',
-        options: [{ name: 'montant', type: 'number', required: true, minValue: 0.01 }],
+        name: 'threshold',
+        options: [{ name: 'amount', type: 'number', required: true, minValue: 0.01 }],
       },
       {
-        name: 'langue',
-        options: [{ name: 'langue', type: 'string', required: true, choices: choices(LOCALES) }],
+        name: 'language',
+        options: [{ name: 'language', type: 'string', required: true, choices: choices(LOCALES) }],
       },
       {
-        name: 'devise',
-        options: [{ name: 'devise', type: 'string', required: true, maxLength: 3 }],
+        name: 'currency',
+        options: [{ name: 'currency', type: 'string', required: true, maxLength: 3 }],
       },
       {
-        name: 'epargne',
+        name: 'savings',
         options: [
           {
             name: 'action',
@@ -374,25 +374,25 @@ export const commands: SlashCommand[] = [
           accountOption,
         ],
       },
-      { name: 'compte-courant', options: [{ ...accountOption, required: true }] },
+      { name: 'checking-account', options: [{ ...accountOption, required: true }] },
       {
-        name: 'consentement',
+        name: 'consent',
         options: [
           { name: 'date', type: 'string', maxLength: 10 },
-          { name: 'aucun', type: 'boolean' },
+          { name: 'none', type: 'boolean' },
         ],
       },
       {
-        name: 'groupes',
+        name: 'groups',
         options: [
           { name: 'type', type: 'string', required: true, choices: choices(RULE_GROUP_KEYS) },
-          { name: 'nom', type: 'string', required: true, maxLength: 100 },
+          { name: 'name', type: 'string', required: true, maxLength: 100 },
         ],
       },
       {
-        name: 'horaire',
+        name: 'schedule',
         options: [
-          { name: 'tache', type: 'string', required: true, choices: choices(SCHEDULED_TASKS) },
+          { name: 'task', type: 'string', required: true, choices: choices(SCHEDULED_TASKS) },
           { name: 'cron', type: 'string', required: true, maxLength: 100 },
         ],
       },
@@ -405,13 +405,13 @@ export const commands: SlashCommand[] = [
             required: true,
             choices: choices([ACTIONS.add, ACTIONS.remove, ACTIONS.reset]),
           },
-          { name: 'prefixe', type: 'string', maxLength: 100 },
+          { name: 'prefix', type: 'string', maxLength: 100 },
         ],
       },
     ],
 
     async autocomplete(option, value) {
-      if (option !== 'compte') return []
+      if (option !== 'account') return []
       try {
         const catalog = await app.container.make(FireflyCatalog)
         const accounts = await catalog.assetAccounts()

@@ -26,7 +26,7 @@ async function registerTask(task: ScheduledTask, cron: string): Promise<void> {
 
 /**
  * Enregistre (ou met à jour) le planning depuis les réglages. Appelé après un
- * `/config horaire` : lève une erreur si une expression est refusée.
+ * `/config schedule` : lève une erreur si une expression est refusée.
  * Le worker exécute ensuite les tâches.
  */
 export async function registerSchedules(schedule: BotSettings['schedule']): Promise<void> {

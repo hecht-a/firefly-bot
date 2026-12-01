@@ -15,7 +15,7 @@ const NET_WORTH_CHART = 'patrimoine.png'
 const NET_WORTH_MONTHS = 12
 
 /**
- * `/solde` et `/budgets` : vues instantanées des comptes et budgets.
+ * `/balance` et `/budgets` : vues instantanées des comptes et budgets.
  */
 @inject()
 export default class Overview {
@@ -91,7 +91,7 @@ export default class Overview {
 
   /**
    * Courbe du patrimoine net, fin de chaque mois. `null` si Firefly ne fournit
-   * pas l'historique : `/solde` répond quand même avec les soldes.
+   * pas l'historique : `/balance` répond quand même avec les soldes.
    */
   private async netWorthChart(
     liabilities: Set<string>,

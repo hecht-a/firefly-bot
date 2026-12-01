@@ -7,17 +7,17 @@ import type { ComponentHandler, SlashCommand } from '#discord/types'
 
 export const commands: SlashCommand[] = [
   {
-    name: 'rapport',
+    name: 'report',
     options: [
       {
-        name: 'mois',
+        name: 'month',
         type: 'string',
         maxLength: 7,
       },
     ],
     async handle({ options }) {
       const month =
-        typeof options.mois === 'string' && options.mois ? options.mois.trim() : currentMonth()
+        typeof options.month === 'string' && options.month ? options.month.trim() : currentMonth()
       if (!isValidMonth(month)) {
         return {
           type: 'reply',

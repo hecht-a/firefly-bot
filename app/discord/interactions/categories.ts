@@ -18,7 +18,7 @@ import {
 import type { AutocompleteChoice, CommandContext, SlashCommand } from '#discord/types'
 
 /*
- * Textes : `categories.*` (réponses) et `commands.categorie.*` (définition de
+ * Textes : `categories.*` (réponses) et `commands.category.*` (définition de
  * la commande) dans resources/lang/<langue>/.
  */
 
@@ -28,9 +28,9 @@ const SUGGESTION_LIMIT = 15
 
 /** Valeurs (internes) de l'option `type` ; libellés traduits dans commands.json. */
 const TYPE_CHOICES: { value: string; type: MatcherType }[] = [
-  { value: 'commercant', type: 'merchant' },
+  { value: 'merchant', type: 'merchant' },
   { value: 'source', type: 'source' },
-  { value: 'abonnement', type: 'bill' },
+  { value: 'bill', type: 'bill' },
 ]
 
 /* ------------------------------------------------------------------ */
@@ -88,7 +88,7 @@ function categoryLine(category: CategoryDefinition, tr: Translator): string {
 }
 
 /**
- * Lignes de `/categorie liste` : dépenses groupées par budget, puis revenus.
+ * Lignes de `/category list` : dépenses groupées par budget, puis revenus.
  */
 export function listLines(categories: CategoryDefinition[], tr: Translator): string[] {
   const groups = new Map<string, CategoryDefinition[]>()
@@ -189,25 +189,25 @@ function section(title: string, lines: string[], tr: Translator): string[] {
 type Handler = (ctx: CommandContext, tr: Translator) => Promise<InteractionResult>
 
 const subcommandHandlers: Record<string, Handler> = {
-  async liste(_ctx, tr) {
+  async list(_ctx, tr) {
     const config = await (await repository()).load()
     return embedsReply(listEmbeds(config.categories, tr))
   },
 
-  async voir(ctx, tr) {
-    const name = text(ctx.options.nom).toLowerCase()
+  async show(ctx, tr) {
+    const name = text(ctx.options.name).toLowerCase()
     const config = await (await repository()).load()
     const category = config.categories.find((c) => c.name.toLowerCase() === name)
     if (!category) {
-      return warningReply(tr.t('categories.errors.notFound', { name: text(ctx.options.nom) }))
+      return warningReply(tr.t('categories.errors.notFound', { name: text(ctx.options.name) }))
     }
     return embedsReply([detailEmbed(category, tr)])
   },
 
-  async ajouter(ctx, tr) {
-    const name = text(ctx.options.nom)
+  async add(ctx, tr) {
+    const name = text(ctx.options.name)
     if (!name) return warningReply(tr.t('categories.nameRequired'))
-    const income = bool(ctx.options.revenu)
+    const income = bool(ctx.options.income)
     const budgetInput = text(ctx.options.budget)
     if (income && budgetInput) return warningReply(tr.t('categories.incomeWithBudget'))
     let budget: string | undefined
@@ -219,14 +219,14 @@ const subcommandHandlers: Record<string, Handler> = {
     return done(tr.t('categories.added', { name }), tr)
   },
 
-  async supprimer(ctx, tr) {
-    const name = text(ctx.options.nom)
+  async remove(ctx, tr) {
+    const name = text(ctx.options.name)
     await (await repository()).remove(name)
     return done(tr.t('categories.removed', { name }), tr, [tr.t('categories.removedDetails')])
   },
 
   async budget(ctx, tr) {
-    const name = text(ctx.options.nom)
+    const name = text(ctx.options.name)
     const input = text(ctx.options.budget)
     const budget = input ? await resolveBudget(input) : null
     if (input && !budget) return warningReply(tr.t('categories.budgetNotFound', { name: input }))
@@ -239,17 +239,17 @@ const subcommandHandlers: Record<string, Handler> = {
     )
   },
 
-  async repli(ctx, tr) {
-    const name = text(ctx.options.nom)
-    const on = bool(ctx.options.actif)
+  async fallback(ctx, tr) {
+    const name = text(ctx.options.name)
+    const on = bool(ctx.options.enabled)
     await (await repository()).setFallback(name, on)
     return done(tr.t(on ? 'categories.fallbackOn' : 'categories.fallbackOff', { name }), tr)
   },
 
-  async rattacher(ctx, tr) {
-    const name = text(ctx.options.nom)
+  async attach(ctx, tr) {
+    const name = text(ctx.options.name)
     const type = matcherType(ctx.options.type)
-    const value = text(ctx.options.valeur)
+    const value = text(ctx.options.value)
     if (!type) return warningReply(tr.t('categories.unknownSubcommand'))
     if (!value) return warningReply(tr.t('categories.valueRequired'))
     const previous = await (await repository()).attach(name, type, value)
@@ -261,9 +261,9 @@ const subcommandHandlers: Record<string, Handler> = {
     )
   },
 
-  async detacher(ctx, tr) {
+  async detach(ctx, tr) {
     const type = matcherType(ctx.options.type)
-    const value = text(ctx.options.valeur)
+    const value = text(ctx.options.value)
     if (!type) return warningReply(tr.t('categories.unknownSubcommand'))
     if (!value) return warningReply(tr.t('categories.valueRequired'))
     const owner = await (await repository()).detach(type, value)
@@ -271,8 +271,8 @@ const subcommandHandlers: Record<string, Handler> = {
   },
 
   async sync(ctx, tr) {
-    const dryRun = bool(ctx.options.simulation)
-    const months = ctx.options.historique === undefined ? null : Number(ctx.options.historique)
+    const dryRun = bool(ctx.options['dry-run'])
+    const months = ctx.options.history === undefined ? null : Number(ctx.options.history)
     if (months !== null && (!Number.isInteger(months) || months < 1 || months > MAX_HISTORY_MONTHS))
       return warningReply(tr.t('categories.invalidHistory', { max: MAX_HISTORY_MONTHS }))
     const history = months ? lastDays(Math.round(months * 30.5)) : undefined
@@ -327,7 +327,7 @@ function categoryError(error: CategoryError, tr: Translator): string {
 /* ------------------------------------------------------------------ */
 
 /**
- * `valeur` de `rattacher` : l'autocomplétion ne connaît pas l'option `type`
+ * `value` de `attach` : l'autocomplétion ne connaît pas l'option `type`
  * déjà saisie ; on propose donc l'union des commerçants, sources et
  * abonnements Firefly, libellés préfixés par leur type. La valeur reste le
  * nom brut : c'est l'option `type` qui décide du rattachement.
@@ -348,7 +348,7 @@ async function fireflyCounterparts(tr: Translator): Promise<{ name: string; valu
   ]
 }
 
-/** `valeur` de `detacher` : valeurs déjà rattachées, avec leur catégorie. */
+/** `value` de `detach` : valeurs déjà rattachées, avec leur catégorie. */
 async function attachedValues(tr: Translator): Promise<{ name: string; value: string }[]> {
   const config = await (await repository()).load()
   return config.categories.flatMap((category) =>
@@ -372,7 +372,7 @@ async function suggest(
   value: string,
   subcommand?: string
 ): Promise<AutocompleteChoice[]> {
-  if (option === 'nom' && subcommand !== 'ajouter') {
+  if (option === 'name' && subcommand !== 'add') {
     const config = await (await repository()).load()
     return filterChoices(
       config.categories.map((c) => ({ name: c.name, value: c.name })),
@@ -386,10 +386,10 @@ async function suggest(
       value
     )
   }
-  if (option === 'valeur' && subcommand === 'rattacher') {
+  if (option === 'value' && subcommand === 'attach') {
     return filterChoices(await fireflyCounterparts(await translator()), value)
   }
-  if (option === 'valeur' && subcommand === 'detacher') {
+  if (option === 'value' && subcommand === 'detach') {
     return filterChoices(await attachedValues(await translator()), value)
   }
   return []
@@ -399,7 +399,7 @@ async function suggest(
 /* Définition                                                           */
 /* ------------------------------------------------------------------ */
 
-const nameOption = { name: 'nom', type: 'string', required: true, autocomplete: true } as const
+const nameOption = { name: 'name', type: 'string', required: true, autocomplete: true } as const
 
 const typeOption = {
   name: 'type',
@@ -410,37 +410,37 @@ const typeOption = {
 
 const budgetOption = { name: 'budget', type: 'string', autocomplete: true } as const
 
-const valueOption = { name: 'valeur', type: 'string', required: true, autocomplete: true } as const
+const valueOption = { name: 'value', type: 'string', required: true, autocomplete: true } as const
 
 export const commands: SlashCommand[] = [
   {
-    name: 'categorie',
+    name: 'category',
     access: 'admin',
     ephemeral: true,
     subcommands: [
-      { name: 'liste' },
-      { name: 'voir', options: [nameOption] },
+      { name: 'list' },
+      { name: 'show', options: [nameOption] },
       {
-        name: 'ajouter',
+        name: 'add',
         options: [
-          { name: 'nom', type: 'string', required: true, maxLength: 100 },
+          { name: 'name', type: 'string', required: true, maxLength: 100 },
           budgetOption,
-          { name: 'revenu', type: 'boolean' },
+          { name: 'income', type: 'boolean' },
         ],
       },
-      { name: 'supprimer', options: [nameOption] },
+      { name: 'remove', options: [nameOption] },
       { name: 'budget', options: [nameOption, budgetOption] },
       {
-        name: 'repli',
-        options: [nameOption, { name: 'actif', type: 'boolean', required: true }],
+        name: 'fallback',
+        options: [nameOption, { name: 'enabled', type: 'boolean', required: true }],
       },
-      { name: 'rattacher', options: [nameOption, typeOption, valueOption] },
-      { name: 'detacher', options: [typeOption, valueOption] },
+      { name: 'attach', options: [nameOption, typeOption, valueOption] },
+      { name: 'detach', options: [typeOption, valueOption] },
       {
         name: 'sync',
         options: [
-          { name: 'simulation', type: 'boolean' },
-          { name: 'historique', type: 'integer', minValue: 1 },
+          { name: 'dry-run', type: 'boolean' },
+          { name: 'history', type: 'integer', minValue: 1 },
         ],
       },
       { name: 'suggestions' },

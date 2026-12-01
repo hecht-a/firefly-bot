@@ -3,7 +3,7 @@ import type { Locale } from '#settings/schema'
 
 /**
  * Catégories proposées à une installation neuve (aucune correspondance ni
- * budget : chacun les rattache avec `/categorie`). Générique, sans donnée
+ * budget : chacun les rattache avec `/category`). Générique, sans donnée
  * personnelle.
  */
 const NAMES: Record<Locale, { expense: string[]; income: string[] }> = {

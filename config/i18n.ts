@@ -4,7 +4,7 @@ import { defineConfig, formatters, loaders } from '@adonisjs/i18n'
 /**
  * Traductions des messages Discord (`resources/lang/<langue>/*.json`,
  * syntaxe ICU). La langue affichée est le réglage à chaud `locale`
- * (`/config langue`), lu par `translator()` (app/lib/i18n.ts).
+ * (`/config language`), lu par `translator()` (app/lib/i18n.ts).
  */
 const i18nConfig = defineConfig({
   defaultLocale: 'fr',

@@ -17,7 +17,7 @@ export type CategoryErrorCode =
   'exists' | 'noBudget' | 'notAttached' | 'notFound' | 'invalid' | 'emptySync'
 
 /**
- * Erreur métier sur les catégories, affichée par `/categorie`.
+ * Erreur métier sur les catégories, affichée par `/category`.
  */
 export class CategoryError extends Error {
   constructor(
@@ -90,7 +90,7 @@ export class CategoryRepository {
   }
 
   /**
-   * Remplace toutes les catégories (import initial, `/categorie import`).
+   * Remplace toutes les catégories (import initial, `/category import`).
    */
   async replaceAll(categories: CategoryDefinition[]): Promise<void> {
     const ruleGroup = (await this.settings.get('ruleGroups')).categories
@@ -140,7 +140,7 @@ export class CategoryRepository {
   }
 
   /* ---------------------------------------------------------------- */
-  /* Opérations unitaires (/categorie)                                  */
+  /* Opérations unitaires (/category)                                  */
   /* ---------------------------------------------------------------- */
 
   async add(definition: CategoryDefinition): Promise<void> {

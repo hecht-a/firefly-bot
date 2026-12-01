@@ -1,5 +1,5 @@
 {
-  "solde": {
+  "balance": {
     "name": "balance",
     "description": "Balance of each account and net worth"
   },
@@ -7,17 +7,17 @@
     "name": "budgets",
     "description": "Status of the current month’s budgets"
   },
-  "rapport": {
+  "report": {
     "name": "report",
     "description": "Monthly report (income, expenses, savings, budgets)",
     "options": {
-      "mois": {
+      "month": {
         "name": "month",
         "description": "Month as YYYY-MM (default: current month)"
       }
     }
   },
-  "trier": {
+  "sort": {
     "name": "sort",
     "description": "Run the weekly sorting now"
   },
@@ -25,11 +25,11 @@
     "name": "check",
     "description": "Run a check right now: transactions, budgets, bills"
   },
-  "depense": {
+  "expense": {
     "name": "expense",
     "description": "Create a manual withdrawal from the checking account (cash payment)",
     "options": {
-      "montant": { "name": "amount", "description": "Amount" },
+      "amount": { "name": "amount", "description": "Amount" },
       "description": { "name": "description", "description": "Merchant or description" },
       "budget": { "name": "budget", "description": "Budget to assign" }
     }
@@ -42,30 +42,30 @@
     "name": "config",
     "description": "Bot settings (admins)",
     "options": {
-      "salon": { "name": "channel", "description": "Channel" },
+      "channel": { "name": "channel", "description": "Channel" },
       "role": { "name": "role", "description": "Role (empty = admins only)" },
-      "montant": { "name": "amount", "description": "Amount" },
-      "langue": {
+      "amount": { "name": "amount", "description": "Amount" },
+      "language": {
         "name": "language",
         "description": "Language",
         "choices": { "fr": "Français", "en": "English" }
       },
-      "devise": { "name": "currency", "description": "3-letter ISO code (EUR)" },
+      "currency": { "name": "currency", "description": "3-letter ISO code (EUR)" },
       "action": {
         "name": "action",
         "description": "Action",
         "choices": {
-          "ajouter": "add",
-          "retirer": "remove",
-          "vider": "clear",
-          "reinitialiser": "reset"
+          "add": "add",
+          "remove": "remove",
+          "clear": "clear",
+          "reset": "reset"
         }
       },
-      "compte": { "name": "account", "description": "Firefly asset account" },
+      "account": { "name": "account", "description": "Firefly asset account" },
       "date": { "name": "date", "description": "Date YYYY-MM-DD" },
-      "aucun": { "name": "none", "description": "Disable the reminder" },
-      "nom": { "name": "name", "description": "Group name in Firefly" },
-      "tache": {
+      "none": { "name": "none", "description": "Disable the reminder" },
+      "name": { "name": "name", "description": "Group name in Firefly" },
+      "task": {
         "name": "task",
         "description": "Task",
         "choices": {
@@ -76,11 +76,11 @@
         }
       },
       "cron": { "name": "cron", "description": "5-field cron, e.g. “12 10 * * 0” = Sunday 10:12" },
-      "prefixe": { "name": "prefix", "description": "Start of a label, e.g. “PAIEMENT PAR CARTE”" }
+      "prefix": { "name": "prefix", "description": "Start of a label, e.g. “PAIEMENT PAR CARTE”" }
     },
     "subcommands": {
-      "voir": { "name": "show", "description": "Show all settings" },
-      "salon": {
+      "show": { "name": "show", "description": "Show all settings" },
+      "channel": {
         "name": "channel",
         "description": "Channel for a message type",
         "options": {
@@ -92,13 +92,13 @@
         }
       },
       "role": { "name": "role", "description": "Role allowed to act (budgets, rules, /expense)" },
-      "seuil": { "name": "threshold", "description": "Large expense threshold" },
-      "langue": { "name": "language", "description": "Bot language" },
-      "devise": { "name": "currency", "description": "Display currency" },
-      "epargne": { "name": "savings", "description": "Savings accounts of the monthly report" },
-      "compte-courant": { "name": "checking-account", "description": "Account debited by /expense" },
-      "consentement": { "name": "consent", "description": "End date of the bank consent" },
-      "groupes": {
+      "threshold": { "name": "threshold", "description": "Large expense threshold" },
+      "language": { "name": "language", "description": "Bot language" },
+      "currency": { "name": "currency", "description": "Display currency" },
+      "savings": { "name": "savings", "description": "Savings accounts of the monthly report" },
+      "checking-account": { "name": "checking-account", "description": "Account debited by /expense" },
+      "consent": { "name": "consent", "description": "End date of the bank consent" },
+      "groups": {
         "name": "groups",
         "description": "Firefly rule groups used by the bot",
         "options": {
@@ -109,48 +109,48 @@
           }
         }
       },
-      "horaire": { "name": "schedule", "description": "Schedule of a planned task" },
+      "schedule": { "name": "schedule", "description": "Schedule of a planned task" },
       "prefixes": { "name": "prefixes", "description": "Starts of the bank’s raw labels" }
     }
   },
-  "categorie": {
+  "category": {
     "name": "category",
     "description": "Categories and classification rules (admins)",
     "options": {
-      "nom": { "name": "name", "description": "Category" },
+      "name": { "name": "name", "description": "Category" },
       "budget": { "name": "budget", "description": "Firefly budget (empty = none)" },
-      "revenu": { "name": "income", "description": "Income category" },
-      "actif": { "name": "enabled", "description": "Fallback category of the budget" },
+      "income": { "name": "income", "description": "Income category" },
+      "enabled": { "name": "enabled", "description": "Fallback category of the budget" },
       "type": {
         "name": "type",
         "description": "Match type",
-        "choices": { "commercant": "merchant", "source": "source", "abonnement": "bill" }
+        "choices": { "merchant": "merchant", "source": "source", "bill": "bill" }
       },
-      "valeur": { "name": "value", "description": "Attached value" },
-      "simulation": { "name": "dry-run", "description": "Show the plan without changing anything" },
-      "historique": { "name": "history", "description": "Also reclassify the last N months (1 to 24)" }
+      "value": { "name": "value", "description": "Attached value" },
+      "dry-run": { "name": "dry-run", "description": "Show the plan without changing anything" },
+      "history": { "name": "history", "description": "Also reclassify the last N months (1 to 24)" }
     },
     "subcommands": {
-      "liste": { "name": "list", "description": "All categories, by budget" },
-      "voir": { "name": "show", "description": "Details of a category" },
-      "ajouter": {
+      "list": { "name": "list", "description": "All categories, by budget" },
+      "show": { "name": "show", "description": "Details of a category" },
+      "add": {
         "name": "add",
         "description": "Add a category",
         "options": {
-          "nom": { "name": "name", "description": "Category name" }
+          "name": { "name": "name", "description": "Category name" }
         }
       },
-      "supprimer": { "name": "remove", "description": "Remove a category (the Firefly category is kept)" },
+      "remove": { "name": "remove", "description": "Remove a category (the Firefly category is kept)" },
       "budget": { "name": "budget", "description": "Budget linked to a category" },
-      "repli": { "name": "fallback", "description": "Default category of its budget" },
-      "rattacher": {
+      "fallback": { "name": "fallback", "description": "Default category of its budget" },
+      "attach": {
         "name": "attach",
         "description": "Attach a merchant, a source or a bill",
         "options": {
-          "valeur": { "name": "value", "description": "Firefly account or bill (prefixed by its type)" }
+          "value": { "name": "value", "description": "Firefly account or bill (prefixed by its type)" }
         }
       },
-      "detacher": { "name": "detach", "description": "Detach a merchant, a source or a bill" },
+      "detach": { "name": "detach", "description": "Detach a merchant, a source or a bill" },
       "sync": { "name": "sync", "description": "Apply the categories in Firefly" },
       "suggestions": { "name": "suggestions", "description": "Merchants, sources and bills to classify" }
     }

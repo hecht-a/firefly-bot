@@ -109,8 +109,8 @@ export function createTranslator(
 }
 
 /**
- * Traducteur de la langue et de la devise configurées (`/config langue`,
- * `/config devise`). Réglages illisibles (base indisponible) : valeurs par
+ * Traducteur de la langue et de la devise configurées (`/config language`,
+ * `/config currency`). Réglages illisibles (base indisponible) : valeurs par
  * défaut, pour qu'un message d'erreur parte quand même.
  */
 export async function translator(): Promise<Translator> {

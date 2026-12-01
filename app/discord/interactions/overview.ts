@@ -4,7 +4,7 @@ import type { SlashCommand } from '#discord/types'
 
 export const commands: SlashCommand[] = [
   {
-    name: 'solde',
+    name: 'balance',
     async handle() {
       const overview = await app.container.make(Overview)
       return { type: 'reply', message: await overview.balances() }

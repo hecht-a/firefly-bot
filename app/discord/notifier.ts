@@ -11,7 +11,7 @@ export interface SentMessage {
 
 export interface NotifierConfig {
   token: Secret<string>
-  /** Salon Discord d'une destination (réglage à chaud, `/config salon`). */
+  /** Salon Discord d'une destination (réglage à chaud, `/config channel`). */
   resolveChannel: (key: ChannelKey) => Promise<string | null>
   logger: Logger
 }
@@ -21,7 +21,7 @@ export interface NotifierConfig {
  */
 export class ChannelNotConfiguredError extends Error {
   constructor(readonly channel: ChannelKey) {
-    super(`Salon « ${channel} » non configuré : utiliser /config salon`)
+    super(`Salon « ${channel} » non configuré : utiliser /config channel`)
     this.name = 'ChannelNotConfiguredError'
   }
 }

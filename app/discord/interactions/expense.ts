@@ -35,10 +35,10 @@ function isDuplicateError(error: unknown): boolean {
 
 export const commands: SlashCommand[] = [
   {
-    name: 'depense',
+    name: 'expense',
     options: [
       {
-        name: 'montant',
+        name: 'amount',
         type: 'number',
         required: true,
         minValue: 0.01,
@@ -63,7 +63,7 @@ export const commands: SlashCommand[] = [
 
     async handle({ options }) {
       const tr = await translator()
-      const amount = Number(options.montant)
+      const amount = Number(options.amount)
       const description = String(options.description ?? '').trim()
       if (!Number.isFinite(amount) || amount <= 0) return warning(tr.t('expense.errors.amount'))
       if (!description) return warning(tr.t('expense.errors.description'))

@@ -54,15 +54,15 @@ export interface ComponentHandler {
 }
 
 /*
- * Descriptions, libellés des choix et noms anglais des commandes viennent de
+ * Descriptions, libellés des choix et noms français des commandes viennent de
  * `resources/lang/<langue>/commands.json` (voir #discord/command_localization) :
  * `commands.<commande>.description`, `….options.<option>.description`,
  * `….subcommands.<sous-commande>.description`. Une `description` écrite ici
- * ne sert que de repli si la clé française manque.
+ * ne sert que de repli si la clé anglaise manque.
  */
 
 export interface CommandOption {
-  /** Nom par défaut (français), celui reçu dans `CommandContext.options`. */
+  /** Nom par défaut (anglais), celui reçu dans `CommandContext.options`. */
   name: string
   description?: string
   /** `channel` et `role` renvoient l'identifiant ; `boolean` renvoie 'true' / 'false'. */
@@ -86,7 +86,7 @@ export interface SubcommandDefinition {
 
 export interface CommandContext {
   user: InteractionUser
-  /** Sous-commande choisie (`/config salon` → `salon`). */
+  /** Sous-commande choisie (`/config channel` → `channel`). */
   subcommand?: string
   options: Record<string, string | number | undefined>
 }

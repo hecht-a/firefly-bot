@@ -12,11 +12,13 @@ import type { CommandOption, SlashCommand, SubcommandDefinition } from '#discord
  * Définition des commandes slash envoyée à Discord, traduite depuis
  * `resources/lang/<langue>/commands.json`.
  *
- * Les noms par défaut restent ceux du code (français, reçus tels quels dans
- * les interactions) ; Discord affiche le nom et la description traduits
- * selon la langue du client de chaque membre (`name_localizations`).
+ * Les noms par défaut sont ceux du code (anglais) : Discord les renvoie
+ * toujours dans les interactions, quelle que soit la langue du client. Les
+ * descriptions par défaut sont les textes anglais ; Discord affiche le nom et
+ * la description traduits selon la langue du client de chaque membre
+ * (`name_localizations`, `fr` depuis resources/lang/fr).
  *
- * Clés, sous `commands.<commande>` :
+ * Clés (identifiants anglais du code), sous `commands.<commande>` :
  *  - `name` (nom traduit), `description`
  *  - `options.<option>.name|description|choices.<valeur>`
  *  - `subcommands.<sous-commande>.name|description|options.<option>…`
@@ -45,7 +47,7 @@ const OPTION_TYPES = {
 
 export class MissingCommandTranslationError extends Error {
   constructor(readonly key: string) {
-    super(`Traduction française manquante pour la commande slash : ${key}`)
+    super(`Traduction anglaise manquante pour la commande slash : ${key}`)
     this.name = 'MissingCommandTranslationError'
   }
 }
@@ -59,21 +61,21 @@ class Localizer {
   }
 
   has(key: string): boolean {
-    return this.own(this.langs.fr, key) !== undefined
+    return this.own(this.langs.en, key) !== undefined
   }
 
-  /** Texte par défaut (français) et traductions ; `fallback` si la clé française manque. */
+  /** Texte par défaut (anglais) et traductions ; `fallback` si la clé anglaise manque. */
   text(key: string, fallback?: string): { value: string; localizations: Localizations } {
-    const fr = this.own(this.langs.fr, key) ?? fallback
-    if (fr === undefined) throw new MissingCommandTranslationError(key)
-    const en = this.own(this.langs.en, key) ?? fr
-    return { value: fr, localizations: this.spread(fr, en) }
+    const en = this.own(this.langs.en, key) ?? fallback
+    if (en === undefined) throw new MissingCommandTranslationError(key)
+    const fr = this.own(this.langs.fr, key) ?? en
+    return { value: en, localizations: this.spread(fr, en) }
   }
 
   /** Traductions d'un nom ; le nom par défaut reste celui du code. */
   name(key: string, defaultName: string): Localizations {
     const fr = this.own(this.langs.fr, key) ?? defaultName
-    const en = this.own(this.langs.en, key) ?? fr
+    const en = this.own(this.langs.en, key) ?? defaultName
     return this.spread(fr, en)
   }
 
@@ -128,7 +130,7 @@ function apiSubcommand(localizer: Localizer, commandPath: string, sub: Subcomman
 
 /**
  * Corps de `PUT /applications/:id/guilds/:id/commands`. Lève
- * MissingCommandTranslationError si une description française manque.
+ * MissingCommandTranslationError si une description anglaise manque.
  */
 export function buildCommandsBody(
   commands: SlashCommand[],

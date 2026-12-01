@@ -23,13 +23,13 @@ export interface BotSettings {
   alertThreshold: number
   /** Comptes d'actif comptés comme épargne dans le rapport mensuel. */
   savingsAccounts: string[]
-  /** Compte d'actif débité par `/depense`. */
+  /** Compte d'actif débité par `/expense`. */
   checkingAccount: string | null
   /** Expiration du consentement bancaire (AAAA-MM-JJ), `null` = pas de rappel. */
   consentExpires: string | null
   /** Groupes de règles Firefly utilisés par le bot. */
   ruleGroups: { labels: string; budgets: string; categories: string }
-  /** Rôle Discord autorisé à agir (budgets, règles, /depense) ; `null` = admins seulement. */
+  /** Rôle Discord autorisé à agir (budgets, règles, /expense) ; `null` = admins seulement. */
   actorRoleId: string | null
   /** Planning (expressions cron, fuseau TZ). */
   schedule: Record<ScheduledTask, string>

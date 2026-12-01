@@ -502,7 +502,7 @@ erDiagram
     <tr><td>Seuil de budget</td><td>unicité <code>(budget_id, month, level)</code> ; un saut direct à 100 % enregistre aussi 80</td></tr>
     <tr><td>Abonnement</td><td>unicité <code>(bill_id, kind, reference)</code></td></tr>
     <tr><td>Double validation du modal de règle</td><td>règle de même titre réutilisée</td></tr>
-    <tr><td><code>/depense</code> envoyé deux fois</td><td><code>error_if_duplicate_hash</code> côté Firefly, traduit en message clair</td></tr>
+    <tr><td><code>/expense</code> envoyé deux fois</td><td><code>error_if_duplicate_hash</code> côté Firefly, traduit en message clair</td></tr>
     <tr><td>Redémarrage</td><td>rien en mémoire : <code>customId</code> + base + API suffisent</td></tr>
   </tbody>
 </table></div>
@@ -515,11 +515,11 @@ erDiagram
   <thead><tr><th>Quand (Europe/Paris)</th><th>Tâche</th><th>Commande Ace</th><th>Slash</th></tr></thead>
   <tbody>
     <tr><td>toutes les heures à :07</td><td>passage F1 à F3</td><td><code>firefly:check</code></td><td><code>/check</code></td></tr>
-    <tr><td>dimanche 10:12</td><td>tri hebdomadaire F4</td><td><code>firefly:triage</code></td><td><code>/trier</code></td></tr>
-    <tr><td>le 1er à 08:40</td><td>rapport du mois précédent F5</td><td><code>firefly:report [AAAA-MM]</code></td><td><code>/rapport [mois]</code></td></tr>
+    <tr><td>dimanche 10:12</td><td>tri hebdomadaire F4</td><td><code>firefly:triage</code></td><td><code>/sort</code></td></tr>
+    <tr><td>le 1er à 08:40</td><td>rapport du mois précédent F5</td><td><code>firefly:report [AAAA-MM]</code></td><td><code>/report [month]</code></td></tr>
     <tr><td>chaque jour 09:00</td><td>rappel de consentement F7</td><td><code>firefly:consent-reminder</code></td><td>—</td></tr>
     <tr><td>après l'import de 21:30</td><td>résultat d'import puis passage F1 à F3</td><td><code>firefly:import-result</code></td><td>—</td></tr>
-    <tr><td>à la demande</td><td>soldes, budgets, dépense en espèces</td><td>—</td><td><code>/solde</code> <code>/budgets</code> <code>/depense</code></td></tr>
+    <tr><td>à la demande</td><td>soldes, budgets, dépense en espèces</td><td>—</td><td><code>/balance</code> <code>/budgets</code> <code>/expense</code></td></tr>
     <tr><td>à la demande (2/jour, 1 h d'écart)</td><td>import bancaire forcé via <code>POST /autoimport</code> du data importer, exécuté par le worker</td><td>—</td><td><code>/import</code></td></tr>
   </tbody>
 </table></div>
