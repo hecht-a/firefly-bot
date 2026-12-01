@@ -205,6 +205,12 @@ test.group('Catégories / suggestions', () => {
         tx('Auchan', '15', 'Courses'),
         tx('Cinéma', '12', null),
         tx('(unknown destination)', '99', null),
+        // déjà catégorisée (ex. repli de budget) : ignorée
+        {
+          ...tx('Cash account', '50', 'Restauration'),
+          category_id: '7',
+          category_name: 'Restaurants',
+        },
       ],
       'destination',
       config

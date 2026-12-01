@@ -25,8 +25,9 @@ export interface SuggestionReport {
 const IGNORED_ACCOUNTS = new Set(['(unknown destination)', '(unknown source)', '(cash)'])
 
 /**
- * Regroupe des opérations par contrepartie, hors comptes déjà rattachés
- * à une catégorie dans la configuration (fonction pure).
+ * Regroupe par contrepartie les opérations encore sans catégorie dans Firefly,
+ * hors comptes déjà rattachés à une catégorie dans la configuration
+ * (une opération classée par un repli de budget n'est donc plus listée).
  */
 export function unclassifiedCounterparts(
   transactions: Transaction[],
@@ -41,6 +42,7 @@ export function unclassifiedCounterparts(
   const usage = new Map<string, { count: number; total: number; budgets: Map<string, number> }>()
   for (const t of transactions) {
     const name = side === 'destination' ? t.destination_name : t.source_name
+    if (t.category_id) continue
     if (!name || IGNORED_ACCOUNTS.has(name) || mapped.has(name.toLowerCase())) continue
     const entry = usage.get(name) ?? { count: 0, total: 0, budgets: new Map() }
     entry.count++

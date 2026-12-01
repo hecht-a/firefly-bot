@@ -23,10 +23,12 @@ export default class FireflyCategoriesSuggest extends BaseCommand {
     const suggestions = await this.app.container.make(CategorySuggestions)
     const report = await suggestions.build(lastDays(Math.round(this.months * 30.5)))
 
-    this.logger.info(`Commerçants non classés (${report.merchants.length}), par montant total :`)
+    this.logger.info(
+      `Dépenses encore sans catégorie, par commerçant (${report.merchants.length}), par montant total :`
+    )
     for (const m of report.merchants.slice(0, this.limit)) this.logger.log(line(m))
 
-    this.logger.info(`\nSources de revenus non classées (${report.sources.length}) :`)
+    this.logger.info(`\nRevenus encore sans catégorie, par source (${report.sources.length}) :`)
     for (const s of report.sources) this.logger.log(line(s))
 
     this.logger.info(`\nAbonnements non classés (${report.bills.length}) :`)
