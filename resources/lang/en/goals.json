@@ -1,0 +1,55 @@
+{
+  "listTitle": "🎯 Goals",
+  "listEmpty": "No goals yet. Add one with `/goal add`.",
+  "added": "✅ Goal added",
+  "removed": "🗑️ Goal removed",
+  "unknownSubcommand": "Unknown subcommand.",
+  "types": {
+    "savings": "Monthly savings",
+    "project": "Dated project",
+    "reduce": "Spending cap",
+    "free": "Free text"
+  },
+  "target": {
+    "account": "account {name}",
+    "budget": "budget {name}",
+    "category": "category {name}",
+    "savingsAccounts": "savings accounts"
+  },
+  "progress": {
+    "savings": "{saved} saved out of {target} this month ({percent})",
+    "project": "{amount} by {date}: {monthly} to set aside per month",
+    "projectAccount": "{balance} out of {amount} ({percent}): {monthly} to set aside per month until {date}",
+    "projectReached": "{balance} out of {amount}: goal reached",
+    "projectOverdue": "due date {date} passed, {remaining} still missing",
+    "reduce": "{spent} spent out of {cap} this month ({percent}), end-of-month projection: {projected}",
+    "reduceAtRisk": "{spent} spent out of {cap} this month ({percent}), end-of-month projection: {projected}, above the cap",
+    "reduceOver": "{spent} spent out of {cap} this month: cap exceeded by {excess}",
+    "free": "free-form goal, not tracked",
+    "unavailable": {
+      "target": "progress unavailable: account, budget or category not found in Firefly",
+      "noSavingsAccounts": "progress unavailable: no savings account configured (/config savings)",
+      "firefly": "progress unavailable: Firefly did not respond"
+    }
+  },
+  "context": {
+    "title": "Goals (progress as of {date}):",
+    "empty": "No goals declared."
+  },
+  "errors": {
+    "invalidType": "Unknown goal type.",
+    "labelRequired": "Specify a label.",
+    "amountRequired": "Specify a positive amount.",
+    "dueDateRequired": "A dated project needs a due date (YYYY-MM-DD).",
+    "dueDateInvalid": "Invalid due date: YYYY-MM-DD expected.",
+    "dueDatePast": "The due date must be in the future.",
+    "targetRequired": "A spending cap needs a budget or a category.",
+    "targetConflict": "Choose a budget or a category, not both.",
+    "notApplicable": "The `{option}` option does not apply to a “{type}” goal.",
+    "accountNotFound": "Asset account “{name}” not found in Firefly.",
+    "budgetNotFound": "Budget “{name}” not found in Firefly.",
+    "categoryNotFound": "Category “{name}” not found in Firefly.",
+    "tooMany": "At most {max} goals: remove one before adding another.",
+    "notFound": "Goal #{id} not found."
+  }
+}

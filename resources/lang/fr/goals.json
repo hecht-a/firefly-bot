@@ -1,0 +1,55 @@
+{
+  "listTitle": "🎯 Objectifs",
+  "listEmpty": "Aucun objectif. Ajoute-en un avec `/objectif ajouter`.",
+  "added": "✅ Objectif ajouté",
+  "removed": "🗑️ Objectif supprimé",
+  "unknownSubcommand": "Sous-commande inconnue.",
+  "types": {
+    "savings": "Épargne mensuelle",
+    "project": "Projet daté",
+    "reduce": "Plafond de dépense",
+    "free": "Texte libre"
+  },
+  "target": {
+    "account": "compte {name}",
+    "budget": "budget {name}",
+    "category": "catégorie {name}",
+    "savingsAccounts": "comptes d’épargne"
+  },
+  "progress": {
+    "savings": "{saved} épargnés sur {target} ce mois ({percent})",
+    "project": "{amount} d’ici le {date} : {monthly} à mettre de côté par mois",
+    "projectAccount": "{balance} sur {amount} ({percent}) : {monthly} à mettre de côté par mois jusqu’au {date}",
+    "projectReached": "{balance} sur {amount} : objectif atteint",
+    "projectOverdue": "échéance du {date} dépassée, il manque {remaining}",
+    "reduce": "{spent} dépensés sur {cap} ce mois ({percent}), projection fin de mois : {projected}",
+    "reduceAtRisk": "{spent} dépensés sur {cap} ce mois ({percent}), projection fin de mois : {projected}, au-dessus du plafond",
+    "reduceOver": "{spent} dépensés sur {cap} ce mois : plafond dépassé de {excess}",
+    "free": "objectif libre, sans suivi chiffré",
+    "unavailable": {
+      "target": "avancement indisponible : compte, budget ou catégorie introuvable dans Firefly",
+      "noSavingsAccounts": "avancement indisponible : aucun compte d’épargne configuré (/config epargne)",
+      "firefly": "avancement indisponible : Firefly n’a pas répondu"
+    }
+  },
+  "context": {
+    "title": "Objectifs (avancement au {date}) :",
+    "empty": "Aucun objectif déclaré."
+  },
+  "errors": {
+    "invalidType": "Type d’objectif inconnu.",
+    "labelRequired": "Indique un libellé.",
+    "amountRequired": "Indique un montant positif.",
+    "dueDateRequired": "Un projet daté demande une échéance (AAAA-MM-JJ).",
+    "dueDateInvalid": "Échéance invalide : date AAAA-MM-JJ attendue.",
+    "dueDatePast": "L’échéance doit être dans le futur.",
+    "targetRequired": "Un plafond de dépense demande un budget ou une catégorie.",
+    "targetConflict": "Choisis un budget ou une catégorie, pas les deux.",
+    "notApplicable": "L’option `{option}` ne s’applique pas à un objectif « {type} ».",
+    "accountNotFound": "Compte d’actif « {name} » introuvable dans Firefly.",
+    "budgetNotFound": "Budget « {name} » introuvable dans Firefly.",
+    "categoryNotFound": "Catégorie « {name} » introuvable dans Firefly.",
+    "tooMany": "{max} objectifs au plus : supprimes-en un avant d’en ajouter.",
+    "notFound": "Objectif #{id} introuvable."
+  }
+}

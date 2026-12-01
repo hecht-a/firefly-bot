@@ -16,6 +16,7 @@ const modules = [
   () => import('#discord/interactions/manual_import'),
   () => import('#discord/interactions/config'),
   () => import('#discord/interactions/categories'),
+  () => import('#discord/interactions/goals'),
 ]
 
 export async function loadInteractions(): Promise<{

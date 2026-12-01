@@ -83,6 +83,7 @@ Toutes les variables sont validées au démarrage (`start/env.ts`). Si une varia
 | `IMPORTER_SECRET` | secret | Optionnel : active `/import` (même valeur que `AUTO_IMPORT_SECRET` du data importer) |
 | `IMPORTER_URL` | `http://firefly_iii_importer:8080` | Optionnel : data importer, en interne |
 | `IMPORTER_DIRECTORY` | `/import` | Optionnel : dossier de configuration de l'import |
+| `ANTHROPIC_API_KEY` | secret | Optionnel : active les [conseils IA](#8-conseils-ia) |
 | `TZ` | `Europe/Paris` | Fuseau du planning |
 | `DB_PATH` | `data/firefly-bot.sqlite` | Base SQLite (volume) |
 
@@ -200,6 +201,27 @@ sudo install -m 755 deploy/firefly-import.sh /usr/local/bin/firefly-import.sh
 2. Retirer les crons de `firefly-notify.py` (`alerts`, `report`, `triage`) : le planning du worker les remplace.
 3. Les scripts d'origine sont conservés pour référence dans `docs/legacy/`.
 
+## 8. Conseils IA
+
+Facultatifs : ils ne s'activent que si `ANTHROPIC_API_KEY` est défini (clé de ta propre organisation Anthropic). Sans clé, rien n'est envoyé et le reste du bot fonctionne à l'identique. Cahier des charges complet : `docs/specs/conseils-ia.md`.
+
+- **Données envoyées à Anthropic** : transactions détaillées (date, montant, description, commerçant, budget, catégorie), budgets, soldes et objectifs. Jamais de token, d'IBAN ni de numéro de carte.
+- **Plafond** : 10 $ par mois par défaut. Message dans `#firefly-logs` à 80 %, IA coupée à 100 % jusqu'au 1er du mois suivant.
+- **Réglages** (admins) : `/config ai-show` (état, usages, modèles, dépense du mois), `/config ai-usage` (activer un usage, choisir son modèle), `/config ai-budget` (plafond en dollars), `/config ai-anomalies` (multiplicateur de la médiane, fenêtre des doublons).
+
+## 9. Objectifs
+
+`/goal` (`/objectif`) enregistre des objectifs, que l'IA prend en compte quand elle est active. L'avancement est calculé par le bot à partir de Firefly, sans IA : les objectifs fonctionnent donc aussi sans clé.
+
+| Type | Saisie | Avancement |
+| --- | --- | --- |
+| `savings` (épargne mensuelle) | `amount`, `account` facultatif | Épargne nette du mois vers le compte (transferts entrants − sortants), sinon vers les comptes de `/config savings` (même calcul que le rapport) |
+| `project` (projet daté) | `amount`, `due-date`, `account` facultatif | Solde du compte / montant, et somme à mettre de côté par mois jusqu'à l'échéance |
+| `reduce` (plafond de dépense) | `amount`, `budget` ou `category` | Dépensé ce mois-ci / plafond, avec projection en fin de mois au rythme actuel |
+| `free` (texte libre) | `label` seul | Pas de suivi chiffré |
+
+`/goal list` affiche les objectifs et leur avancement ; `/goal remove` en supprime un. Accessible au rôle autorisé (`/config role`) et aux admins.
+
 ## Commandes slash
 
 Nom anglais par défaut, nom affiché aux clients Discord en français entre parenthèses.
@@ -213,8 +235,9 @@ Nom anglais par défaut, nom affiché aux clients Discord en français entre par
 | `/check` (`/check`) | Passage F1 à F3 immédiat |
 | `/expense` (`/depense`) | Retrait manuel (paiement en espèces) |
 | `/import` (`/import`) | Import bancaire forcé |
-| `/config` (`/config`) | Réglages (admins) : `show` (`voir`), `channel` (`salon`), `role`, `threshold` (`seuil`), `language` (`langue`), `currency` (`devise`), `savings` (`epargne`), `checking-account` (`compte-courant`), `consent` (`consentement`), `groups` (`groupes`), `schedule` (`horaire`), `prefixes` |
+| `/config` (`/config`) | Réglages (admins) : `show` (`voir`), `channel` (`salon`), `role`, `threshold` (`seuil`), `language` (`langue`), `currency` (`devise`), `savings` (`epargne`), `checking-account` (`compte-courant`), `consent` (`consentement`), `groups` (`groupes`), `schedule` (`horaire`), `prefixes`, `ai-show` (`ia-voir`), `ai-usage` (`ia-usage`), `ai-budget` (`ia-plafond`), `ai-anomalies` (`ia-anomalies`) |
 | `/category` (`/categorie`) | Catégories (admins) : `list` (`liste`), `show` (`voir`), `add` (`ajouter`), `remove` (`supprimer`), `budget`, `fallback` (`repli`), `attach` (`rattacher`), `detach` (`detacher`), `sync`, `suggestions` |
+| `/goal` (`/objectif`) | Objectifs : `add` (`ajouter`), `list` (`liste`), `remove` (`supprimer`) |
 
 ## Commandes Ace
 

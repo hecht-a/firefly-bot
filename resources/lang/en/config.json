@@ -24,7 +24,8 @@
     "consentExpires": "Bank consent end date",
     "ruleGroups": "Rule groups",
     "schedule": "Schedule",
-    "bankRawPrefixes": "Bank label prefixes"
+    "bankRawPrefixes": "Bank label prefixes",
+    "ai": "AI advice"
   },
   "channels": {
     "finances": "Finances",
@@ -48,6 +49,29 @@
     "weekly": "every {day} at {time}",
     "monthly": "on day {day} of every month at {time}",
     "custom": "custom"
+  },
+  "ai": {
+    "title": "🤖 AI advice",
+    "status": "Status",
+    "configured": "✅ ANTHROPIC_API_KEY is set",
+    "notConfigured": "⛔ Inactive: ANTHROPIC_API_KEY is not set",
+    "spent": "Spending this month",
+    "spentValue": "{spent} out of a {budget} budget",
+    "usageLine": "{icon} {usage} · {model}",
+    "budgetLine": "Monthly budget: {budget}",
+    "anomaliesLine": "Anomalies: {multiplier} × the median, duplicates within {window} d",
+    "usages": {
+      "report": "Monthly review",
+      "advice": "Questions (/advice)",
+      "anomalies": "Anomalies",
+      "suggestions": "Suggestions on alerts",
+      "goals": "Goals summary"
+    },
+    "models": {
+      "claude-opus-5-5": "Claude Opus 5.5",
+      "claude-sonnet-5-5": "Claude Sonnet 5.5",
+      "claude-haiku-5-5": "Claude Haiku 5.5"
+    }
   },
   "errors": {
     "invalid": "{label}: {reason}",

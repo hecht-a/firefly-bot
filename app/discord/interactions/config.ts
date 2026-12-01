@@ -3,12 +3,17 @@ import botConfig from '#config/bot'
 import { SettingsService } from '#services/settings_service'
 import { FireflyCatalog } from '#services/firefly_catalog'
 import { registerSchedules } from '#services/schedules'
+import { AiClient } from '#services/ai/ai_client'
 import {
+  AI_MODELS,
+  AI_USAGES,
   DEFAULT_SETTINGS,
   InvalidSettingError,
   LOCALES,
   SCHEDULED_TASKS,
   isValidCron,
+  type AiModel,
+  type AiUsage,
   type BotSettings,
   type ScheduledTask,
   type SettingKey,
@@ -57,6 +62,33 @@ const DAY_MS = 24 * 60 * 60 * 1000
 /* ------------------------------------------------------------------ */
 
 const pad = (value: string) => value.padStart(2, '0')
+const MICRO_USD = 1_000_000
+
+/** Montant en dollars US (facturation Anthropic), quelle que soit la devise du bot. */
+function usd(amount: number, tr: Translator): string {
+  return tr.i18n.formatCurrency(amount, { currency: 'USD' }).replace(/\s/g, ' ')
+}
+
+/**
+ * Réglages IA : un usage par ligne, puis plafond et seuils des anomalies.
+ */
+function describeAi(ai: BotSettings['ai'], tr: Translator): string {
+  const usages = AI_USAGES.map((u) =>
+    tr.t('config.ai.usageLine', {
+      icon: ai.enabled[u] ? '✅' : '⛔',
+      usage: tr.t(`config.ai.usages.${u}`),
+      model: tr.t(`config.ai.models.${ai.models[u]}`),
+    })
+  )
+  return [
+    ...usages,
+    tr.t('config.ai.budgetLine', { budget: usd(ai.monthlyBudgetUsd, tr) }),
+    tr.t('config.ai.anomaliesLine', {
+      multiplier: tr.i18n.formatNumber(ai.anomalyMultiplier),
+      window: ai.duplicateWindowDays,
+    }),
+  ].join('\n')
+}
 const isNumber = (part: string) => /^\d+$/.test(part)
 
 function weekdayName(day: number, tr: Translator): string {
@@ -120,6 +152,8 @@ function display<K extends SettingKey>(key: K, value: BotSettings[K], tr: Transl
         (t) => `${tr.t(`config.tasks.${t}`)} : ${describeCron(s[t], tr)} (\`${s[t]}\`)`
       ).join('\n')
     }
+    case 'ai':
+      return describeAi(v as BotSettings['ai'], tr)
     default:
       return String(v)
   }
@@ -324,6 +358,60 @@ const subcommandHandlers: Record<string, Handler> = {
     if (typeof updated === 'string') return warningReply(updated)
     return save(ctx, 'bankRawPrefixes', updated)
   },
+
+  async 'ai-show'(_ctx, tr) {
+    const ai = await current('ai')
+    const client = await app.container.make(AiClient)
+    const spent = (await client.monthSpendMicroUsd()) / MICRO_USD
+    return embedsReply([
+      {
+        title: tr.t('config.ai.title'),
+        color: Colors.info,
+        fields: [
+          field(
+            tr.t('config.ai.status'),
+            tr.t(client.isConfigured ? 'config.ai.configured' : 'config.ai.notConfigured'),
+            tr
+          ),
+          field(
+            tr.t('config.ai.spent'),
+            tr.t('config.ai.spentValue', {
+              spent: usd(spent, tr),
+              budget: usd(ai.monthlyBudgetUsd, tr),
+            }),
+            tr
+          ),
+          field(tr.t('config.labels.ai'), describeAi(ai, tr), tr),
+        ],
+      },
+    ])
+  },
+
+  async 'ai-usage'(ctx) {
+    const usage = text(ctx.options.usage) as AiUsage
+    const model = text(ctx.options.model) as AiModel | ''
+    const ai = await current('ai')
+    return save(ctx, 'ai', {
+      ...ai,
+      enabled: { ...ai.enabled, [usage]: ctx.options.enabled === 'true' },
+      models: model ? { ...ai.models, [usage]: model } : ai.models,
+    })
+  },
+
+  async 'ai-budget'(ctx) {
+    return save(ctx, 'ai', {
+      ...(await current('ai')),
+      monthlyBudgetUsd: Number(ctx.options.amount),
+    })
+  },
+
+  async 'ai-anomalies'(ctx) {
+    return save(ctx, 'ai', {
+      ...(await current('ai')),
+      anomalyMultiplier: Number(ctx.options.multiplier),
+      duplicateWindowDays: Number(ctx.options.window),
+    })
+  },
 }
 
 /* ------------------------------------------------------------------ */
@@ -406,6 +494,26 @@ export const commands: SlashCommand[] = [
             choices: choices([ACTIONS.add, ACTIONS.remove, ACTIONS.reset]),
           },
           { name: 'prefix', type: 'string', maxLength: 100 },
+        ],
+      },
+      { name: 'ai-show' },
+      {
+        name: 'ai-usage',
+        options: [
+          { name: 'usage', type: 'string', required: true, choices: choices(AI_USAGES) },
+          { name: 'enabled', type: 'boolean', required: true },
+          { name: 'model', type: 'string', choices: choices(AI_MODELS) },
+        ],
+      },
+      {
+        name: 'ai-budget',
+        options: [{ name: 'amount', type: 'number', required: true, minValue: 0 }],
+      },
+      {
+        name: 'ai-anomalies',
+        options: [
+          { name: 'multiplier', type: 'number', required: true, minValue: 1 },
+          { name: 'window', type: 'integer', required: true, minValue: 0 },
         ],
       },
     ],

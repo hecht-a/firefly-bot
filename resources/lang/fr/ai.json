@@ -1,14 +1,14 @@
 {
   "budget": {
     "title80": "🤖 Conseils IA : 80 % du plafond mensuel",
-    "description80": "{spent} $ dépensés sur un plafond de {budget} $ ce mois-ci. À 100 %, l’IA est coupée jusqu’au 1er du mois prochain (réglage : /config ai).",
+    "description80": "{spent} $ dépensés sur un plafond de {budget} $ ce mois-ci. À 100 %, l’IA est coupée jusqu’au 1er du mois prochain (réglage : /config ia-plafond).",
     "title100": "🤖 Conseils IA coupés : plafond mensuel atteint",
-    "description100": "{spent} $ dépensés sur un plafond de {budget} $. L’IA reprendra le 1er du mois prochain, ou dès que le plafond est relevé avec /config ai."
+    "description100": "{spent} $ dépensés sur un plafond de {budget} $. L’IA reprendra le 1er du mois prochain, ou dès que le plafond est relevé avec /config ia-plafond."
   },
   "unavailable": {
     "noKey": "Les conseils IA ne sont pas activés sur ce bot (aucune clé ANTHROPIC_API_KEY).",
-    "disabled": "Cette fonction IA est désactivée (/config ai).",
-    "budget": "Plafond mensuel des conseils IA atteint : l’IA reprendra le 1er du mois prochain (/config ai pour le relever)."
+    "disabled": "Cette fonction IA est désactivée (/config ia-usage).",
+    "budget": "Plafond mensuel des conseils IA atteint : l’IA reprendra le 1er du mois prochain (/config ia-plafond pour le relever)."
   },
   "refusal": "L’IA n’a pas pu répondre à cette demande."
 }

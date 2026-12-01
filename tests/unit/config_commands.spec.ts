@@ -9,6 +9,7 @@ import { SettingsService } from '#services/settings_service'
 import { CategoryRepository } from '#services/category_repository'
 import { DEFAULT_SETTINGS } from '#settings/schema'
 import { SCHEDULE_IDS } from '#services/schedules'
+import { AiClient } from '#services/ai/ai_client'
 import { Colors, type InteractionResult } from '#types/messages'
 import type { CommandContext, SlashCommand } from '#discord/types'
 import { createTranslator } from '#lib/i18n'
@@ -172,6 +173,70 @@ test.group('/config', (group) => {
   test('autocomplétion des comptes filtrée', async ({ assert }) => {
     const choices = await config.autocomplete!('account', 'liv', 'savings')
     assert.deepEqual(choices, [{ name: 'Livret A', value: 'Livret A' }])
+  })
+
+  test('IA : usage désactivé et modèle changé, le reste conservé', async ({ assert }) => {
+    const result = await run(config, 'ai-usage', {
+      usage: 'report',
+      enabled: 'false',
+      model: 'claude-sonnet-5-5',
+    })
+    assert.equal(embed(result).color, Colors.success)
+    assert.include(embed(result).fields![1].value, '⛔ Bilan mensuel · Claude Sonnet 5.5')
+    const settings = await app.container.make(SettingsService)
+    const ai = await settings.get('ai')
+    assert.isFalse(ai.enabled.report)
+    assert.equal(ai.models.report, 'claude-sonnet-5-5')
+    assert.equal(ai.models.advice, DEFAULT_SETTINGS.ai.models.advice)
+
+    // Sans modèle : seul l'état change.
+    await run(config, 'ai-usage', { usage: 'report', enabled: 'true' })
+    const after = await settings.get('ai')
+    assert.isTrue(after.enabled.report)
+    assert.equal(after.models.report, 'claude-sonnet-5-5')
+  })
+
+  test('IA : plafond et seuils des anomalies', async ({ assert }) => {
+    const settings = await app.container.make(SettingsService)
+    await run(config, 'ai-budget', { amount: 25 })
+    await run(config, 'ai-anomalies', { multiplier: 3, window: 5 })
+    const ai = await settings.get('ai')
+    assert.equal(ai.monthlyBudgetUsd, 25)
+    assert.equal(ai.anomalyMultiplier, 3)
+    assert.equal(ai.duplicateWindowDays, 5)
+  })
+
+  test('IA : valeurs invalides refusées, rien d’enregistré', async ({ assert }) => {
+    const budget = await run(config, 'ai-budget', { amount: -1 })
+    assert.isTrue(isWarning(budget))
+    assert.include(embed(budget).description!, 'Conseils IA : réglages IA invalides')
+    assert.isTrue(isWarning(await run(config, 'ai-anomalies', { multiplier: 1, window: 2 })))
+    assert.isTrue(isWarning(await run(config, 'ai-anomalies', { multiplier: 2, window: 32 })))
+    assert.isTrue(
+      isWarning(await run(config, 'ai-usage', { usage: 'report', enabled: 'true', model: 'gpt' }))
+    )
+    const settings = await app.container.make(SettingsService)
+    assert.deepEqual(await settings.get('ai'), DEFAULT_SETTINGS.ai)
+  })
+
+  test('IA : état, clé absente et dépense du mois', async ({ assert }) => {
+    app.container.swap(
+      AiClient,
+      () =>
+        ({
+          isConfigured: false,
+          monthSpendMicroUsd: async () => 1_234_567,
+        }) as unknown as AiClient
+    )
+    const fields = embed(await run(config, 'ai-show')).fields!
+    assert.include(fields[0].value, 'ANTHROPIC_API_KEY non défini')
+    assert.equal(fields[1].value, '1,23 $US sur un plafond de 10,00 $US')
+    assert.include(fields[2].value, '✅ Questions (/conseil) · Claude Opus 5.5')
+    assert.include(fields[2].value, 'Anomalies : 2,5 × la médiane, doublons sur 2 j')
+  })
+
+  test('/config : 25 sous-commandes au plus', ({ assert }) => {
+    assert.isAtMost(config.subcommands!.length, 25)
   })
 
   test('cron lisible', ({ assert }) => {

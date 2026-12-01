@@ -110,7 +110,48 @@
         }
       },
       "schedule": { "name": "schedule", "description": "Schedule of a planned task" },
-      "prefixes": { "name": "prefixes", "description": "Starts of the bank’s raw labels" }
+      "prefixes": { "name": "prefixes", "description": "Starts of the bank’s raw labels" },
+      "ai-show": { "name": "ai-show", "description": "AI advice: status, usages, budget and spending this month" },
+      "ai-usage": {
+        "name": "ai-usage",
+        "description": "Enable or disable an AI usage and choose its model",
+        "options": {
+          "usage": {
+            "name": "usage",
+            "description": "AI usage",
+            "choices": {
+              "report": "Monthly review",
+              "advice": "Questions (/advice)",
+              "anomalies": "Anomalies",
+              "suggestions": "Suggestions on alerts",
+              "goals": "Goals summary"
+            }
+          },
+          "enabled": { "name": "enabled", "description": "Usage enabled" },
+          "model": {
+            "name": "model",
+            "description": "Claude model (unchanged if empty)",
+            "choices": {
+              "claude-opus-5-5": "Claude Opus 5.5",
+              "claude-sonnet-5-5": "Claude Sonnet 5.5",
+              "claude-haiku-5-5": "Claude Haiku 5.5"
+            }
+          }
+        }
+      },
+      "ai-budget": {
+        "name": "ai-budget",
+        "description": "Monthly AI spending budget",
+        "options": { "amount": { "name": "amount", "description": "Budget in US dollars (0 = AI off)" } }
+      },
+      "ai-anomalies": {
+        "name": "ai-anomalies",
+        "description": "Thresholds for unusual expense detection",
+        "options": {
+          "multiplier": { "name": "multiplier", "description": "Multiple of a merchant’s median (> 1)" },
+          "window": { "name": "window", "description": "Duplicate window, in days (0 to 31)" }
+        }
+      }
     }
   },
   "category": {
@@ -153,6 +194,34 @@
       "detach": { "name": "detach", "description": "Detach a merchant, a source or a bill" },
       "sync": { "name": "sync", "description": "Apply the categories in Firefly" },
       "suggestions": { "name": "suggestions", "description": "Merchants, sources and bills to classify" }
+    }
+  },
+  "goal": {
+    "name": "goal",
+    "description": "Savings, project or spending goals",
+    "options": {
+      "type": {
+        "name": "type",
+        "description": "Goal type",
+        "choices": {
+          "savings": "Monthly savings",
+          "project": "Dated project",
+          "reduce": "Spending cap",
+          "free": "Free text"
+        }
+      },
+      "label": { "name": "label", "description": "Goal description" },
+      "amount": { "name": "amount", "description": "Amount (per month, or total for a project)" },
+      "account": { "name": "account", "description": "Linked asset account (savings, project)" },
+      "budget": { "name": "budget", "description": "Budget to cap" },
+      "category": { "name": "category", "description": "Category to cap" },
+      "due-date": { "name": "due-date", "description": "Project due date (YYYY-MM-DD)" },
+      "id": { "name": "id", "description": "Goal to remove" }
+    },
+    "subcommands": {
+      "add": { "name": "add", "description": "Add a goal" },
+      "list": { "name": "list", "description": "Goals and their progress" },
+      "remove": { "name": "remove", "description": "Remove a goal" }
     }
   }
 }

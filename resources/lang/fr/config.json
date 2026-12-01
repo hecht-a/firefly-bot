@@ -24,7 +24,8 @@
     "consentExpires": "Fin du consentement bancaire",
     "ruleGroups": "Groupes de règles",
     "schedule": "Planning",
-    "bankRawPrefixes": "Préfixes des libellés bancaires"
+    "bankRawPrefixes": "Préfixes des libellés bancaires",
+    "ai": "Conseils IA"
   },
   "channels": {
     "finances": "Finances",
@@ -48,6 +49,29 @@
     "weekly": "chaque {day} à {time}",
     "monthly": "le {day} de chaque mois à {time}",
     "custom": "personnalisé"
+  },
+  "ai": {
+    "title": "🤖 Conseils IA",
+    "status": "État",
+    "configured": "✅ Clé ANTHROPIC_API_KEY présente",
+    "notConfigured": "⛔ Inactif : ANTHROPIC_API_KEY non défini",
+    "spent": "Dépense du mois",
+    "spentValue": "{spent} sur un plafond de {budget}",
+    "usageLine": "{icon} {usage} · {model}",
+    "budgetLine": "Plafond mensuel : {budget}",
+    "anomaliesLine": "Anomalies : {multiplier} × la médiane, doublons sur {window} j",
+    "usages": {
+      "report": "Bilan mensuel",
+      "advice": "Questions (/conseil)",
+      "anomalies": "Anomalies",
+      "suggestions": "Suggestions sur les alertes",
+      "goals": "Résumé des objectifs"
+    },
+    "models": {
+      "claude-opus-5-5": "Claude Opus 5.5",
+      "claude-sonnet-5-5": "Claude Sonnet 5.5",
+      "claude-haiku-5-5": "Claude Haiku 5.5"
+    }
   },
   "errors": {
     "invalid": "{label} : {reason}",

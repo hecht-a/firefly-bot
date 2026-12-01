@@ -110,7 +110,48 @@
         }
       },
       "schedule": { "name": "horaire", "description": "Horaire d’une tâche planifiée" },
-      "prefixes": { "name": "prefixes", "description": "Débuts des libellés bruts de la banque" }
+      "prefixes": { "name": "prefixes", "description": "Débuts des libellés bruts de la banque" },
+      "ai-show": { "name": "ia-voir", "description": "Conseils IA : état, usages, plafond et dépense du mois" },
+      "ai-usage": {
+        "name": "ia-usage",
+        "description": "Active ou désactive un usage de l’IA et choisit son modèle",
+        "options": {
+          "usage": {
+            "name": "usage",
+            "description": "Usage de l’IA",
+            "choices": {
+              "report": "Bilan mensuel",
+              "advice": "Questions (/conseil)",
+              "anomalies": "Anomalies",
+              "suggestions": "Suggestions sur les alertes",
+              "goals": "Résumé des objectifs"
+            }
+          },
+          "enabled": { "name": "actif", "description": "Usage activé" },
+          "model": {
+            "name": "modele",
+            "description": "Modèle Claude (inchangé si vide)",
+            "choices": {
+              "claude-opus-5-5": "Claude Opus 5.5",
+              "claude-sonnet-5-5": "Claude Sonnet 5.5",
+              "claude-haiku-5-5": "Claude Haiku 5.5"
+            }
+          }
+        }
+      },
+      "ai-budget": {
+        "name": "ia-plafond",
+        "description": "Plafond mensuel de dépense de l’IA",
+        "options": { "amount": { "name": "montant", "description": "Plafond en dollars US (0 = IA coupée)" } }
+      },
+      "ai-anomalies": {
+        "name": "ia-anomalies",
+        "description": "Seuils de détection des dépenses inhabituelles",
+        "options": {
+          "multiplier": { "name": "multiplicateur", "description": "Multiple de la médiane d’un commerçant (> 1)" },
+          "window": { "name": "fenetre", "description": "Fenêtre des doublons, en jours (0 à 31)" }
+        }
+      }
     }
   },
   "category": {
@@ -153,6 +194,34 @@
       "detach": { "name": "detacher", "description": "Détache un commerçant, une source ou un abonnement" },
       "sync": { "name": "sync", "description": "Applique les catégories dans Firefly" },
       "suggestions": { "name": "suggestions", "description": "Commerçants, sources et abonnements à classer" }
+    }
+  },
+  "goal": {
+    "name": "objectif",
+    "description": "Objectifs d’épargne, de projet ou de dépense",
+    "options": {
+      "type": {
+        "name": "type",
+        "description": "Type d’objectif",
+        "choices": {
+          "savings": "Épargne mensuelle",
+          "project": "Projet daté",
+          "reduce": "Plafond de dépense",
+          "free": "Texte libre"
+        }
+      },
+      "label": { "name": "libelle", "description": "Description de l’objectif" },
+      "amount": { "name": "montant", "description": "Montant (par mois, ou total d’un projet)" },
+      "account": { "name": "compte", "description": "Compte d’actif lié (épargne, projet)" },
+      "budget": { "name": "budget", "description": "Budget à plafonner" },
+      "category": { "name": "categorie", "description": "Catégorie à plafonner" },
+      "due-date": { "name": "echeance", "description": "Échéance d’un projet (AAAA-MM-JJ)" },
+      "id": { "name": "objectif", "description": "Objectif à supprimer" }
+    },
+    "subcommands": {
+      "add": { "name": "ajouter", "description": "Ajoute un objectif" },
+      "list": { "name": "liste", "description": "Objectifs et leur avancement" },
+      "remove": { "name": "supprimer", "description": "Supprime un objectif" }
     }
   }
 }
