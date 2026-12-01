@@ -31,9 +31,14 @@ Ce principe protège contre :
 | A2 | **Ajouter une opération** | « 12 € boulangerie hier en liquide » | montant, date, description, compte source, budget, catégorie | `storeWithdrawal` (retrait) |
 | A3 | **Classer en lot** | « les Uber de novembre en Transport » | **liste des opérations** (date, montant, libellé), budget et catégorie actuels → nouveaux | `updateJournal` pour chacune |
 
-Hors périmètre de cette version (pistes ultérieures) : limite de budget, montant d'abonnement, virements entre comptes, dépôts.
+| A4 | **Créer un budget** | « crée un budget Vacances à 150 €/mois » | nom (refusé s'il existe déjà, casse ignorée), limite mensuelle facultative | création du budget, puis limite du mois courant si fournie |
+| A5 | **Régler la limite d'un budget** | « monte Restaurants à 200 € » | budget, limite actuelle → nouvelle, mois concerné (courant par défaut) | mise à jour de la limite du mois, ou création si absente |
+| A6 | **Créer une catégorie** | « ajoute une catégorie Animaux » | nom (refusé s'il existe déjà) | création via le dépôt de catégories du bot (`/categories`), pour rester cohérent avec la synchro des règles |
+| A7 | **Créer une tirelire** | « tirelire Voyage Japon, 3 000 € pour juin 2027 » | nom, objectif, date cible facultative, compte d'épargne (parmi les comptes réglés `savings-accounts`, le premier par défaut) | création de la tirelire Firefly |
 
-**Jamais** : suppression (opération, règle, budget, compte), modification de montant ou de date d'une opération existante, création de compte ou de budget.
+Hors périmètre de cette version (pistes ultérieures) : montant d'abonnement, virements entre comptes, dépôts, versements dans une tirelire.
+
+**Jamais** : suppression (opération, règle, budget, catégorie, tirelire, compte), modification de montant ou de date d'une opération existante, création de compte, renommage.
 
 ## Règles de sécurité
 
@@ -41,6 +46,7 @@ Hors périmètre de cette version (pistes ultérieures) : limite de budget, mont
   - A1 : mot-clé d'au moins 3 caractères ; refus si la règle toucherait plus de 200 opérations sur 12 mois (trop large) ;
   - A2 : montant entre 0,01 et 10 000 ; date dans les 90 derniers jours, pas dans le futur ; compte source : **toujours le compte courant réglé** (`/config checking-account`), comme `/expense` aujourd'hui, y compris pour les paiements en espèces ;
   - A3 : 50 opérations au plus par proposition ; période de 366 jours au plus.
+  - A4 à A7 : nom de 1 à 100 caractères, sans doublon ; montants entre 0,01 et 100 000 ; date cible d'une tirelire dans le futur, à 10 ans au plus ; mois d'une limite : mois courant ou suivant.
 - **Noms** : budgets, catégories et comptes sont choisis dans les listes existantes ; un nom inconnu rend la proposition invalide (message clair, l'IA peut reformuler).
 - **Droits** : boutons réservés au rôle autorisé et aux admins (comme les alertes).
 - **Expiration** : une proposition expire après 24 h ; un clic après expiration ou un second clic ne fait rien (« déjà traitée »).
@@ -62,6 +68,7 @@ Table `ai_proposals` : id, kind (rule | transaction | bulk), payload (JSON valid
 
 1. Socle : table des propositions, carte + boutons, verrou, expiration, journal ; A2 via `/expense text:` (Haiku), le plus simple à tester.
 2. A1 et A3 comme outils de proposition dans `/advice`, avec leurs aperçus.
+3. A4 à A7 (budget, limite, catégorie, tirelire) comme outils de proposition dans `/advice`, et outil de lecture des tirelires.
 
 ## Décisions
 
@@ -69,3 +76,4 @@ Table `ai_proposals` : id, kind (rule | transaction | bulk), payload (JSON valid
 2. Toutes les opérations ajoutées partent du compte courant, espèces comprises.
 3. Seuils validés : 200 opérations max pour une règle, 50 pour un lot, date d'opération dans les 90 derniers jours.
 4. Le classement en lot (A3) fait partie de cette version.
+5. Ajout des créations de budget, catégorie et tirelire, et du réglage de limite de budget (A4 à A7). Les suppressions restent exclues.
