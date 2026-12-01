@@ -139,6 +139,6 @@ export default defineCategories({
       kind: 'income',
       sources: ['Trade Republic', 'Air Liquide'],
     },
-    { name: 'Autres revenus', kind: 'income', sources: ['Joko'] },
+    { name: 'Autres revenus', kind: 'income', sources: ['Joko', 'FLOA', 'Banque', 'Revolut'] },
   ],
 })
