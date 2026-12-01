@@ -21,7 +21,8 @@ function expectedRange(bill: BillInfo, tr: Translator): string {
 export function billPriceChangedMessage(
   bill: BillInfo,
   payment: { amount: number; date: string; groupId: string },
-  tr: Translator
+  tr: Translator,
+  explanation: string | null = null
 ): OutgoingMessage {
   const higher = payment.amount > bill.amountMax
   return {
@@ -43,6 +44,7 @@ export function billPriceChangedMessage(
             inline: true,
           },
           { name: tr.t('bills.priceChanged.date'), value: tr.date(payment.date), inline: true },
+          ...(explanation ? [{ name: tr.t('ai.anomalies.explanation'), value: explanation }] : []),
         ],
         footer: tr.t('bills.priceChanged.footer'),
         timestamp: new Date().toISOString(),

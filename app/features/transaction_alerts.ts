@@ -24,6 +24,7 @@ import type { Transaction } from '#types/firefly'
 import { Colors, type InteractionResult, type Message } from '#types/messages'
 import { translator, type Translator } from '#lib/i18n'
 import { AiClient } from '#services/ai/ai_client'
+import Anomalies from '#features/anomalies'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -69,7 +70,8 @@ export default class TransactionAlerts {
     private readonly catalog: FireflyCatalog,
     private readonly settings: SettingsService,
     private readonly categories: CategoryRepository,
-    private readonly ai: AiClient
+    private readonly ai: AiClient,
+    private readonly anomalies: Anomalies
   ) {}
 
   /**
@@ -129,10 +131,20 @@ export default class TransactionAlerts {
   }
 
   /**
-   * Classe la transaction et poste l'alerte si besoin. Vrai si un message a été posté.
+   * Alerte F1, puis repérage des dépenses inhabituelles (U3, idempotent de
+   * son côté). Vrai si un message a été posté.
    */
   async process(transaction: Transaction): Promise<boolean> {
     if (transaction.type !== 'withdrawal') return false
+    const alerted = await this.alert(transaction)
+    const unusual = await this.anomalies.check(transaction)
+    return alerted || unusual
+  }
+
+  /**
+   * Classe la transaction et poste l'alerte F1 si besoin.
+   */
+  private async alert(transaction: Transaction): Promise<boolean> {
     const { alertThreshold, bankRawPrefixes } = await this.settings.all()
     const classification = classify(transaction, alertThreshold, bankRawPrefixes)
     if (!(await this.markSeen(transaction, OUTCOMES[classification.kind]))) return false

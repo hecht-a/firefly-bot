@@ -8,12 +8,15 @@ import { triageMessage, type MerchantSuggestion } from '#embeds/triage'
 import type { Transaction } from '#types/firefly'
 import type { OutgoingMessage } from '#types/messages'
 import { translator } from '#lib/i18n'
+import GoalsWeekly from '#features/goals_weekly'
 
 /** Fenêtre du récapitulatif. */
 const TRIAGE_DAYS = 60
 /** Fenêtre et seuil des commerçants récurrents. */
 const SUGGESTION_DAYS = 120
 const SUGGESTION_MIN_COUNT = 2
+/** Fenêtre des dépenses envoyées avec le résumé des objectifs. */
+const GOALS_WEEK_DAYS = 7
 
 const UNKNOWN_DESTINATION = '(unknown destination)'
 const UNKNOWN_SOURCE = '(unknown source)'
@@ -26,7 +29,8 @@ export default class Triage {
   constructor(
     private readonly firefly: FireflyClient,
     private readonly catalog: FireflyCatalog,
-    private readonly settings: SettingsService
+    private readonly settings: SettingsService,
+    private readonly goalsWeekly: GoalsWeekly
   ) {}
 
   async build(): Promise<OutgoingMessage> {
@@ -37,8 +41,9 @@ export default class Triage {
       this.firefly.listTransactions({ type: 'deposit', ...period }),
     ])
     const transactions = [...withdrawals, ...deposits]
+    const tr = await translator()
 
-    return triageMessage(
+    const message = triageMessage(
       {
         days: TRIAGE_DAYS,
         since: period.start,
@@ -49,8 +54,15 @@ export default class Triage {
         ),
         suggestions: await this.suggestions(),
       },
-      await translator()
+      tr
     )
+    // Résumé des objectifs (dimanche) : seulement s'il existe au moins un objectif.
+    const weekStart = lastDays(GOALS_WEEK_DAYS).start
+    const goals = await this.goalsWeekly.embed(
+      withdrawals.filter((t) => t.date.slice(0, 10) >= weekStart),
+      tr
+    )
+    return goals ? { ...message, embeds: [...message.embeds, goals] } : message
   }
 
   /**

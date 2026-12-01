@@ -13,7 +13,7 @@ import { customId, type InteractionUser } from '#discord/types'
 import { orderExpenseCategories } from '#lib/categories'
 import { clip } from '#lib/format'
 import { translator, type Translator } from '#lib/i18n'
-import { extractMerchant, suggestMerchantName } from '#lib/merchant'
+import { extractMerchant, sameMerchantAs, suggestMerchantName } from '#lib/merchant'
 import { lastDays } from '#lib/period'
 import type { Locale } from '#settings/schema'
 import type { Transaction } from '#types/firefly'
@@ -185,16 +185,11 @@ export function similarExamples(
   history: Transaction[],
   prefixes?: readonly string[]
 ): Transaction[] {
-  const destination = transaction.destination_name?.trim().toLowerCase() || null
-  const keyword = extractMerchant(transaction.description, prefixes).toLowerCase()
+  const sameMerchant = sameMerchantAs(transaction, prefixes)
   return history
     .filter((t) => t.transaction_journal_id !== transaction.transaction_journal_id)
     .filter((t) => t.budget_id || t.category_id)
-    .filter(
-      (t) =>
-        (destination !== null && t.destination_name?.trim().toLowerCase() === destination) ||
-        (keyword !== '' && extractMerchant(t.description, prefixes).toLowerCase() === keyword)
-    )
+    .filter(sameMerchant)
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, MAX_EXAMPLES)
 }

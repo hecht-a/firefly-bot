@@ -7,6 +7,8 @@ import { addDays, currentMonth, daysBetween, monthPeriod, previousMonth, today }
 import type { Bill } from '#types/firefly'
 import type { OutgoingMessage } from '#types/messages'
 import { translator, type Translator } from '#lib/i18n'
+import { buildPriceChangePrompt, explainAnomaly } from '#features/anomalies'
+import { AiClient } from '#services/ai/ai_client'
 
 /** Délai de grâce avant de signaler un abonnement non payé. */
 export const MISSING_GRACE_DAYS = 3
@@ -64,7 +66,8 @@ export function isOutOfRange(amount: number, min: number, max: number): boolean 
 export default class BillAlerts {
   constructor(
     private readonly firefly: FireflyClient,
-    private readonly notifier: Notifier
+    private readonly notifier: Notifier,
+    private readonly ai: AiClient
   ) {}
 
   /** Renvoie le nombre d'alertes postées. */
@@ -102,7 +105,7 @@ export default class BillAlerts {
         since
       )) {
         const message = billMissingMessage(info, date, daysBetween(date, todayDate), tr)
-        if (await this.sendOnce(info.id, 'missing', date, message)) sent++
+        if (await this.sendOnce(info.id, 'missing', date, () => message)) sent++
       }
     }
     return sent
@@ -142,24 +145,50 @@ export default class BillAlerts {
     for (const payment of payments) {
       if (payment.amount === null || !isOutOfRange(payment.amount, bill.amountMin, bill.amountMax))
         continue
-      const message = billPriceChangedMessage(bill, { ...payment, amount: payment.amount }, tr)
-      if (await this.sendOnce(bill.id, 'price_changed', payment.journalId, message)) sent++
+      const paid = { ...payment, amount: payment.amount }
+      // Explication IA (U3) demandée seulement pour une alerte nouvelle ; jamais bloquante.
+      const build = async () =>
+        billPriceChangedMessage(bill, paid, tr, await this.explainPrice(bill, paid, tr))
+      if (await this.sendOnce(bill.id, 'price_changed', payment.journalId, build)) sent++
     }
     return sent
   }
 
   /**
-   * Enregistre puis envoie ; libère l'enregistrement si l'envoi échoue.
+   * Explication courte de l'IA (usage `anomalies`), `null` sans IA ou en cas d'erreur.
+   */
+  private explainPrice(
+    bill: BillInfo,
+    payment: { amount: number; date: string },
+    tr: Translator
+  ): Promise<string | null> {
+    return explainAnomaly(
+      this.ai,
+      buildPriceChangePrompt({
+        billName: bill.name,
+        amountMin: bill.amountMin,
+        amountMax: bill.amountMax,
+        paid: payment.amount,
+        date: payment.date,
+        locale: tr.locale,
+        currency: tr.currency,
+      })
+    )
+  }
+
+  /**
+   * Enregistre, construit le message puis envoie ; libère l'enregistrement
+   * si l'envoi échoue.
    */
   private async sendOnce(
     billId: string,
     kind: BillAlertKind,
     reference: string,
-    message: OutgoingMessage
+    build: () => OutgoingMessage | Promise<OutgoingMessage>
   ): Promise<boolean> {
     if (!(await BillAlert.record(billId, kind, reference))) return false
     try {
-      await this.notifier.send(message)
+      await this.notifier.send(await build())
       return true
     } catch (error) {
       await BillAlert.query()

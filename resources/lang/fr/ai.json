@@ -38,5 +38,19 @@
   "report": {
     "title": "🤖 Conseils",
     "budgetReached": "🤖 Conseils IA non inclus : plafond mensuel atteint (/config ia-plafond)."
+  },
+  "anomalies": {
+    "title": "🔎 Dépense inhabituelle : {amount} · {merchant}",
+    "findings": {
+      "duplicate": "Doublon probable : même montant ({amount}) déjà payé chez {merchant} le {date}.",
+      "unusualAmount": "Montant inhabituel : {ratio} × la médiane chez {merchant} ({median} sur {count} achats en 12 mois).",
+      "newMerchant": "Premier achat chez {merchant} ({amount}), au-dessus du seuil de grosse dépense ({threshold})."
+    },
+    "explanation": "🤖 Explication",
+    "footer": "Repéré par le bot, signalé une seule fois · seuils : /config ia-anomalies"
+  },
+  "goalsWeekly": {
+    "title": "🎯 Objectifs",
+    "advice": "🤖 Pour la semaine prochaine"
   }
 }

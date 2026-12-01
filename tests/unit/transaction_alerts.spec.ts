@@ -7,6 +7,8 @@ import { Notifier, type SentMessage } from '#discord/notifier'
 import SeenJournal from '#models/seen_journal'
 import AlertMessage from '#models/alert_message'
 import { CategoryRepository } from '#services/category_repository'
+import { SettingsService } from '#services/settings_service'
+import { DEFAULT_SETTINGS } from '#settings/schema'
 import type { Transaction } from '#types/firefly'
 import type { OutgoingMessage } from '#types/messages'
 
@@ -153,7 +155,16 @@ test.group('F1 · alertes', (group) => {
       { name: 'Alimentation', budget: 'Courses' },
       { name: 'Restaurants', budget: 'Restauration' },
     ])
-    return () => app.container.restoreAll()
+    // F1 seul : les dépenses inhabituelles (U3) sont testées dans anomalies.spec.
+    const settings = await app.container.make(SettingsService)
+    await settings.set('ai', {
+      ...DEFAULT_SETTINGS.ai,
+      enabled: { ...DEFAULT_SETTINGS.ai.enabled, anomalies: false },
+    })
+    return async () => {
+      await settings.set('ai', DEFAULT_SETTINGS.ai)
+      app.container.restoreAll()
+    }
   })
 
   test('poste une alerte une seule fois par journal', async ({ assert }) => {

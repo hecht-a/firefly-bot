@@ -81,6 +81,46 @@ export function cardMerchant(description: string): string | null {
   return extractMerchant(text) || null
 }
 
+/** Destination générique de Firefly : ne désigne aucun commerçant. */
+const UNKNOWN_DESTINATION = '(unknown destination)'
+
+/** Champs utiles pour reconnaître un commerçant. */
+interface MerchantFields {
+  description: string
+  destination_name?: string | null
+}
+
+function destinationKey(transaction: MerchantFields): string | null {
+  const name = transaction.destination_name?.trim().toLowerCase()
+  return name && name !== UNKNOWN_DESTINATION ? name : null
+}
+
+/**
+ * Prédicat « même commerçant que `reference` » : même compte de destination
+ * (hors destination inconnue), ou même mot-clé extrait du libellé
+ * (`extractMerchant`, insensible à la casse). Les clés de la référence sont
+ * calculées une seule fois.
+ */
+export function sameMerchantAs(
+  reference: MerchantFields,
+  prefixes?: readonly string[]
+): (other: MerchantFields) => boolean {
+  const destination = destinationKey(reference)
+  const keyword = extractMerchant(reference.description, prefixes).toLowerCase()
+  return (other) =>
+    (destination !== null && destinationKey(other) === destination) ||
+    (keyword !== '' && extractMerchant(other.description, prefixes).toLowerCase() === keyword)
+}
+
+/**
+ * Nom affichable du commerçant : compte de destination, sinon mot-clé du libellé.
+ */
+export function merchantLabel(transaction: MerchantFields, prefixes?: readonly string[]): string {
+  const destination = transaction.destination_name?.trim()
+  if (destination && destination.toLowerCase() !== UNKNOWN_DESTINATION) return destination
+  return extractMerchant(transaction.description, prefixes) || transaction.description
+}
+
 /**
  * Nom propre proposé par défaut : `CARREFOUR CITY` → `Carrefour City`.
  */

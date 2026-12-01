@@ -38,5 +38,19 @@
   "report": {
     "title": "🤖 Advice",
     "budgetReached": "🤖 AI advice not included: monthly budget reached (/config ai-budget)."
+  },
+  "anomalies": {
+    "title": "🔎 Unusual expense: {amount} · {merchant}",
+    "findings": {
+      "duplicate": "Possible duplicate: same amount ({amount}) already paid to {merchant} on {date}.",
+      "unusualAmount": "Unusual amount: {ratio} × the median at {merchant} ({median} over {count} purchases in 12 months).",
+      "newMerchant": "First purchase from {merchant} ({amount}), above the large expense threshold ({threshold})."
+    },
+    "explanation": "🤖 Explanation",
+    "footer": "Detected by the bot, reported once · thresholds: /config ai-anomalies"
+  },
+  "goalsWeekly": {
+    "title": "🎯 Goals",
+    "advice": "🤖 For next week"
   }
 }
