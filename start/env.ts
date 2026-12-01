@@ -83,6 +83,10 @@ export default await Env.create(new URL('../', import.meta.url), {
   CHANNEL_FINANCES: optionalSnowflake,
   CHANNEL_REPORTS: optionalSnowflake,
   CHANNEL_LOGS: optionalSnowflake,
+  // Intent privilégié Message Content : à activer aussi dans le portail
+  // Discord, sinon la connexion échoue. Sans lui, /advice ne lit dans ses
+  // fils que les messages qui mentionnent le bot.
+  DISCORD_MESSAGE_CONTENT: Env.schema.boolean.optional(),
 
   // Firefly III
   FIREFLY_URL: httpUrl,

@@ -1,0 +1,19 @@
+{
+  "intro": "❓ **Question de {user}** : {question}",
+  "followUp": "Pose tes questions de suite directement dans ce fil ({max} échanges au plus). Il se ferme après 24 h sans message.",
+  "followUpMention": "Pour une question de suite, écris-la dans ce fil en **mentionnant le bot** : sans l’intent Message Content, il ne lit que ces messages. {max} échanges au plus ; le fil se ferme après 24 h sans message.",
+  "empty": "L’IA n’a pas donné de réponse. Reformule ta question ?",
+  "cut": "_(réponse coupée)_",
+  "failed": "Impossible de répondre pour le moment. Réessaie dans un instant.",
+  "threadClosed": "Ce fil est clos. Lance `/conseil poser` pour une nouvelle question.",
+  "closed": {
+    "inactive": "🔒 Fil clos après {hours} h sans message.",
+    "limit": "🔒 Limite de {max} échanges atteinte : fil clos. Lance `/conseil poser` pour continuer.",
+    "notes": "{count, plural, =0 {Rien à retenir de cette conversation.} one {# note gardée en mémoire (`/conseil oublier` pour effacer).} other {# notes gardées en mémoire (`/conseil oublier` pour effacer).}}"
+  },
+  "emptyQuestion": "La question est vide.",
+  "noThread": "Lance cette commande dans un salon texte du serveur : la conversation se tient dans un fil.",
+  "threadOpened": "💬 Réponse dans le fil : {url}",
+  "forgotten": "{count, plural, =0 {Aucune note à effacer.} one {# note de mémoire effacée.} other {# notes de mémoire effacées.}}",
+  "unknownSubcommand": "Sous-commande inconnue."
+}

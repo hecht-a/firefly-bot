@@ -223,5 +223,19 @@
       "list": { "name": "liste", "description": "Objectifs et leur avancement" },
       "remove": { "name": "supprimer", "description": "Supprime un objectif" }
     }
+  },
+  "advice": {
+    "name": "conseil",
+    "description": "Questions à l’IA sur tes dépenses et tes budgets",
+    "options": {
+      "question": {
+        "name": "question",
+        "description": "Ta question (ex. « Je peux me permettre un week-end à 400 € ? »)"
+      }
+    },
+    "subcommands": {
+      "ask": { "name": "poser", "description": "Pose une question : la réponse arrive dans un fil" },
+      "forget": { "name": "oublier", "description": "Efface la mémoire des conversations passées" }
+    }
   }
 }

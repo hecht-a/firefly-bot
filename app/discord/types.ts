@@ -89,6 +89,57 @@ export interface CommandContext {
   /** Sous-commande choisie (`/config channel` → `channel`). */
   subcommand?: string
   options: Record<string, string | number | undefined>
+  /** Salon où la commande a été lancée (absent hors serveur ou salon inconnu). */
+  channel?: CommandChannel
+}
+
+/**
+ * Échanges avec un fil Discord, sans type discord.js. Les messages partent
+ * sans notification (`allowed_mentions` vide).
+ */
+export interface ConversationIO {
+  send(text: string): Promise<void>
+  /** Indicateur « en train d'écrire » (environ 10 s). */
+  sendTyping(): Promise<void>
+  /** Réaction sur le message reçu (sans effet hors message). */
+  react(emoji: string): Promise<void>
+}
+
+export interface OpenedThread {
+  id: string
+  url: string
+  io: ConversationIO
+}
+
+export interface CommandChannel {
+  id: string
+  /** Ouvre un fil public dans ce salon ; absent si le salon n'en accepte pas. */
+  openThread?: (name: string) => Promise<OpenedThread>
+}
+
+/**
+ * Message posté dans un fil, tel que la gateway le reçoit.
+ */
+export interface ThreadMessage {
+  threadId: string
+  authorId: string
+  authorIsBot: boolean
+  /** Niveau d'accès de l'auteur (même règle que les commandes). */
+  access: AccessLevel | 'none'
+  /** Contenu ; vide si Discord ne le fournit pas (intent Message Content absent). */
+  content: string
+  /** Le message mentionne le bot. */
+  mentionsBot: boolean
+  botUserId: string
+  /** Intent Message Content activé (`DISCORD_MESSAGE_CONTENT`). */
+  messageContent: boolean
+}
+
+/**
+ * Gestionnaire des messages postés dans les fils (`Events.MessageCreate`).
+ */
+export interface ThreadMessageHandler {
+  handle(message: ThreadMessage, io: ConversationIO): Promise<void>
 }
 
 export interface AutocompleteChoice {

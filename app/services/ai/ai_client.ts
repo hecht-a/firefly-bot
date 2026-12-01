@@ -48,6 +48,11 @@ export interface AiRequest {
   tools?: Anthropic.Beta.BetaToolUnion[]
   /** Réponse JSON validée par un schéma (sorties structurées). */
   outputFormat?: Anthropic.Beta.BetaJSONOutputFormat
+  /**
+   * Remplace le modèle réglé pour l'usage (ex. résumé Haiku d'une conversation
+   * `advice` réglée sur Opus). Activation et plafond restent ceux de l'usage.
+   */
+  model?: AiModel
 }
 
 export interface AiClientConfig {
@@ -88,7 +93,8 @@ export class AiClient {
   }
 
   async create(request: AiRequest): Promise<Anthropic.Beta.BetaMessage> {
-    const model = await this.ensureAvailable(request.usage)
+    const configured = await this.ensureAvailable(request.usage)
+    const model = request.model ?? configured
     const withFallback = SERVER_FALLBACK_MODELS.has(model)
 
     const response = await this.#client!.beta.messages.create({

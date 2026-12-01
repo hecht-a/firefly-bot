@@ -3,6 +3,7 @@ import Check from '#features/check'
 import Triage from '#features/triage'
 import MonthlyReport from '#features/monthly_report'
 import ConsentReminder from '#features/consent_reminder'
+import Advice from '#features/advice'
 import { Notifier } from '#discord/notifier'
 import { WebhookRegistrar } from '#services/webhook_registrar'
 import { ErrorReporter } from '#services/error_reporter'
@@ -43,6 +44,12 @@ export const TASKS = {
   async consentReminder() {
     const reminder = await app.container.make(ConsentReminder)
     await reminder.run()
+  },
+
+  /** Clôture des fils `/advice` sans message depuis 24 h (résumé en notes). */
+  async adviceClose() {
+    const advice = await app.container.make(Advice)
+    await advice.closeInactive()
   },
 } as const
 

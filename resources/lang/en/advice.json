@@ -1,0 +1,19 @@
+{
+  "intro": "❓ **Question from {user}**: {question}",
+  "followUp": "Ask follow-up questions directly in this thread ({max} exchanges at most). It closes after 24 h without a message.",
+  "followUpMention": "For a follow-up question, write it in this thread and **mention the bot**: without the Message Content intent, it only reads those messages. {max} exchanges at most; the thread closes after 24 h without a message.",
+  "empty": "The AI gave no answer. Try rephrasing your question?",
+  "cut": "_(answer cut)_",
+  "failed": "Unable to answer right now. Try again in a moment.",
+  "threadClosed": "This thread is closed. Run `/advice ask` for a new question.",
+  "closed": {
+    "inactive": "🔒 Thread closed after {hours} h without a message.",
+    "limit": "🔒 Limit of {max} exchanges reached: thread closed. Run `/advice ask` to continue.",
+    "notes": "{count, plural, =0 {Nothing to remember from this conversation.} one {# note kept in memory (`/advice forget` to erase).} other {# notes kept in memory (`/advice forget` to erase).}}"
+  },
+  "emptyQuestion": "The question is empty.",
+  "noThread": "Run this command in a text channel of the server: the conversation takes place in a thread.",
+  "threadOpened": "💬 Answer in the thread: {url}",
+  "forgotten": "{count, plural, =0 {No note to erase.} one {# memory note erased.} other {# memory notes erased.}}",
+  "unknownSubcommand": "Unknown subcommand."
+}

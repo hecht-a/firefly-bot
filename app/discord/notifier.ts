@@ -63,6 +63,23 @@ export class Notifier {
     return sent
   }
 
+  /**
+   * Poste dans un salon ou un fil désigné par son identifiant (fil `/advice`).
+   */
+  async sendToChannel(channelId: string, message: Message): Promise<SentMessage> {
+    const result = (await this.#rest.post(Routes.channelMessages(channelId), {
+      body: renderMessage(message),
+    })) as RESTPostAPIChannelMessageResult
+    return { channelId, messageId: result.id }
+  }
+
+  /**
+   * Archive un fil (il reste lisible ; un nouveau message le rouvre).
+   */
+  async archiveThread(threadId: string): Promise<void> {
+    await this.#rest.patch(Routes.channel(threadId), { body: { archived: true } })
+  }
+
   async edit(ref: SentMessage, message: Message): Promise<void> {
     await this.#rest.patch(Routes.channelMessage(ref.channelId, ref.messageId), {
       body: renderMessage(message),

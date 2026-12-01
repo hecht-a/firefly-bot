@@ -22,14 +22,15 @@ export default class DiscordProvider {
         logger: await resolver.make('logger'),
         reporter: await resolver.make(ErrorReporter),
         settings: await resolver.make(SettingsService),
+        messageContent: botConfig.messageContent,
       })
     })
   }
 
   async ready() {
     const discord = await this.app.container.make(DiscordService)
-    const { commands, handlers } = await loadInteractions()
-    discord.register(commands, handlers)
+    const { commands, handlers, messageHandlers } = await loadInteractions()
+    discord.register(commands, handlers, messageHandlers)
     await this.connect(discord)
   }
 

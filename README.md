@@ -48,10 +48,10 @@ Stack : AdonisJS v7 (TypeScript, Node 26), discord.js v14, Lucid + SQLite, `@ado
 1. Sur <https://discord.com/developers/applications>, cliquer sur **New Application** (nom : `Firefly`).
 2. Onglet **Bot** :
    - cliquer sur **Reset Token** et copier le token dans `DISCORD_TOKEN` ;
-   - laisser **désactivés** tous les *Privileged Gateway Intents* : le bot n'en utilise aucun.
+   - laisser **désactivés** les *Privileged Gateway Intents*, sauf **Message Content** si tu veux discuter avec l'IA dans les fils `/advice` sans mentionner le bot (à activer ici **et** avec `DISCORD_MESSAGE_CONTENT=true`, voir [Conseils IA](#8-conseils-ia)).
 3. Onglet **OAuth2 → URL Generator** :
    - scopes : `bot` et `applications.commands` ;
-   - permissions du bot : **Send Messages**, **Embed Links**, **Use Slash Commands** (et **View Channels**).
+   - permissions du bot : **Send Messages**, **Embed Links**, **Use Slash Commands** (et **View Channels**) ; pour `/advice` : **Create Public Threads**, **Send Messages in Threads**, **Read Message History** et **Add Reactions**.
    - Ouvrir l'URL générée et inviter le bot sur ton serveur privé.
 4. Dans Discord, **Paramètres → Avancés → Mode développeur**. Ensuite, un clic droit sur un élément permet de copier son identifiant :
    - le serveur, pour `DISCORD_GUILD_ID` ;
@@ -71,6 +71,7 @@ Toutes les variables sont validées au démarrage (`start/env.ts`). Si une varia
 | `DISCORD_GUILD_ID` | `1234…` | Serveur des commandes slash |
 | `DISCORD_OWNER_ID` | `5678…` | Seul utilisateur autorisé à agir |
 | `CHANNEL_FINANCES` / `CHANNEL_REPORTS` / `CHANNEL_LOGS` | `1234…` | Salons cibles |
+| `DISCORD_MESSAGE_CONTENT` | `true` | Optionnel : intent Message Content pour les fils `/advice` (à activer aussi dans le portail, sinon la connexion échoue) |
 | `FIREFLY_URL` | `http://firefly_iii_core:8080` | API Firefly, en interne |
 | `FIREFLY_PUBLIC_URL` | `https://firefly.axelhecht.fr` | Liens dans les embeds |
 | `FIREFLY_TOKEN` | secret | Personal Access Token Firefly |
@@ -211,6 +212,11 @@ Facultatifs : ils ne s'activent que si `ANTHROPIC_API_KEY` est défini (clé de 
 - **Bilan commenté** (Opus 5.5) : un embed « 🤖 Conseils » (1 200 caractères au plus) ajouté au rapport du 1er du mois et à chaque `/report` : 3 constats chiffrés, 2 ou 3 actions pour le mois suivant, un point par objectif. Il s'appuie sur le rapport, les transactions du mois, les 3 mois précédents et les objectifs ; aucun conseil de placement. Sans clé ou usage désactivé, le rapport part sans conseils ; plafond atteint, une mention en pied de rapport le signale. Coût indicatif : quelques centimes par bilan, la réponse peut prendre jusqu'à une minute.
 - **Dépenses inhabituelles** : à chaque nouveau retrait (webhook ou passage horaire), le bot repère localement, sans IA, un **doublon probable** (même commerçant, même montant au centime, à `ai-anomalies window` jours au plus, 2 par défaut), un **montant inhabituel** (plus de 2,5 × la médiane des achats précédents du commerçant sur 12 mois, 3 achats au moins) ou un **nouveau commerçant coûteux** (jamais vu, au-dessus du seuil de grosse dépense `/config threshold`). Une seule anomalie par transaction (dans cet ordre de priorité), une seule alerte « 🔎 Dépense inhabituelle » dans `#finances`, et une seule pour les deux moitiés d'un doublon. Le commerçant est reconnu au compte de destination ou au mot-clé du libellé. L'alerte part même sans clé tant que l'usage `anomalies` est activé ; avec une clé, Haiku 5.5 y ajoute 1 ou 2 phrases d'explication et une action (300 caractères au plus). Les alertes de hausse d'abonnement (F3) reçoivent la même explication. Coût indicatif : une fraction de centime par anomalie.
 - **Résumé des objectifs** : le tri du dimanche ajoute un embed « 🎯 Objectifs » (avancement de chaque objectif, comme `/goal list`) dès qu'un objectif existe, avec une phrase de l'IA (usage `goals`, Haiku 5.5) sur ce qu'il faut ajuster la semaine suivante. Sans IA, l'embed part sans la phrase.
+- **Questions libres : `/advice ask`** (`/conseil poser`, Opus 5.5, rôle autorisé et admins) : la commande ouvre un fil public dans le salon et l'IA y répond (1 500 caractères environ). Elle lit Firefly elle-même avec des outils en lecture seule (budgets d'un mois, transactions filtrées par période, budget, catégorie ou commerçant, soldes, abonnements, rapport d'un mois, objectifs) et ne donne aucun conseil de placement. Les questions de suite s'écrivent directement dans le fil, une à la fois (⏳ si une réponse est en cours) ; le bot n'y répond qu'aux personnes autorisées.
+  - **Prérequis** : activer l'intent **Message Content** dans le portail Discord (Bot → Privileged Gateway Intents) **et** mettre `DISCORD_MESSAGE_CONTENT=true`. Sans cela (défaut), Discord ne transmet au bot que les messages qui le mentionnent : il faut alors **mentionner le bot** dans le fil pour poser une question de suite (le premier message du fil le rappelle). N'active jamais la variable sans l'intent : Discord refuserait la connexion.
+  - **Fin du fil** : 20 échanges au plus, clôture automatique après 24 h sans message (tâche horaire du worker). Un fil clos est archivé ; un message dans un fil clos reçoit une seule fois l'invitation à relancer `/advice ask`.
+  - **Mémoire** : à la clôture, Haiku 5.5 résume la conversation en 5 notes au plus (conseils donnés, décisions prises) ; l'historique complet est alors effacé. Les 10 dernières notes (50 conservées au plus) sont jointes aux nouvelles questions et au bilan mensuel. `/advice forget` (`/conseil oublier`) efface toutes les notes.
+  - **Coût indicatif** : quelques centimes par question (chaque lecture de données relance un appel, 8 au plus par question), compté dans le plafond mensuel avec l'usage `advice`.
 - **Réglages** (admins) : `/config ai-show` (état, usages, modèles, dépense du mois), `/config ai-usage` (activer un usage, choisir son modèle), `/config ai-budget` (plafond en dollars), `/config ai-anomalies` (multiplicateur de la médiane, fenêtre des doublons).
 
 ## 9. Objectifs
@@ -242,6 +248,7 @@ Nom anglais par défaut, nom affiché aux clients Discord en français entre par
 | `/config` (`/config`) | Réglages (admins) : `show` (`voir`), `channel` (`salon`), `role`, `threshold` (`seuil`), `language` (`langue`), `currency` (`devise`), `savings` (`epargne`), `checking-account` (`compte-courant`), `consent` (`consentement`), `groups` (`groupes`), `schedule` (`horaire`), `prefixes`, `ai-show` (`ia-voir`), `ai-usage` (`ia-usage`), `ai-budget` (`ia-plafond`), `ai-anomalies` (`ia-anomalies`) |
 | `/category` (`/categorie`) | Catégories (admins) : `list` (`liste`), `show` (`voir`), `add` (`ajouter`), `remove` (`supprimer`), `budget`, `fallback` (`repli`), `attach` (`rattacher`), `detach` (`detacher`), `sync`, `suggestions` |
 | `/goal` (`/objectif`) | Objectifs : `add` (`ajouter`), `list` (`liste`), `remove` (`supprimer`) |
+| `/advice` (`/conseil`) | Conseils IA : `ask` (`poser`) ouvre un fil de questions, `forget` (`oublier`) efface la mémoire |
 
 ## Commandes Ace
 

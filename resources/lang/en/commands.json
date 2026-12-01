@@ -223,5 +223,19 @@
       "list": { "name": "list", "description": "Goals and their progress" },
       "remove": { "name": "remove", "description": "Remove a goal" }
     }
+  },
+  "advice": {
+    "name": "advice",
+    "description": "Ask the AI about your spending and budgets",
+    "options": {
+      "question": {
+        "name": "question",
+        "description": "Your question (e.g. “Can I afford a €400 weekend?”)"
+      }
+    },
+    "subcommands": {
+      "ask": { "name": "ask", "description": "Ask a question: the answer comes in a thread" },
+      "forget": { "name": "forget", "description": "Erase the memory of past conversations" }
+    }
   }
 }

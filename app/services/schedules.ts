@@ -1,6 +1,7 @@
 import env from '#start/env'
 import logger from '@adonisjs/core/services/logger'
 import ScheduledTaskJob from '#jobs/scheduled_task_job'
+import type { TaskName } from '#services/tasks'
 import { DEFAULT_SETTINGS, type BotSettings, type ScheduledTask } from '#settings/schema'
 
 /**
@@ -16,12 +17,20 @@ export const SCHEDULE_IDS: Record<ScheduledTask, string> = {
 
 const TASKS = Object.keys(SCHEDULE_IDS) as ScheduledTask[]
 
+/**
+ * Tâches internes à horaire fixe (non réglables avec `/config schedule`).
+ */
+export const INTERNAL_SCHEDULES = {
+  /** Clôture des fils `/advice` inactifs depuis 24 h. */
+  adviceClose: { id: 'advice-close-hourly', cron: '23 * * * *' },
+} as const satisfies Partial<Record<TaskName, { id: string; cron: string }>>
+
 async function registerTask(task: ScheduledTask, cron: string): Promise<void> {
-  await ScheduledTaskJob.schedule({ task })
-    .id(SCHEDULE_IDS[task])
-    .cron(cron)
-    .timezone(env.get('TZ'))
-    .run()
+  await registerJob(task, SCHEDULE_IDS[task], cron)
+}
+
+async function registerJob(task: TaskName, id: string, cron: string): Promise<void> {
+  await ScheduledTaskJob.schedule({ task }).id(id).cron(cron).timezone(env.get('TZ')).run()
 }
 
 /**
@@ -48,5 +57,10 @@ export async function registerSchedulesSafely(schedule: BotSettings['schedule'])
         logger.error({ err, task }, 'horaire par défaut impossible à enregistrer')
       )
     }
+  }
+  for (const [task, { id, cron }] of Object.entries(INTERNAL_SCHEDULES)) {
+    await registerJob(task as TaskName, id, cron).catch((err) =>
+      logger.error({ err, task }, 'tâche interne impossible à planifier')
+    )
   }
 }

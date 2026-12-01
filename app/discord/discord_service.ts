@@ -1,4 +1,5 @@
 import {
+  ChannelType,
   Client,
   Events,
   GatewayIntentBits,
@@ -6,11 +7,14 @@ import {
   PermissionFlagsBits,
   REST,
   Routes,
+  ThreadAutoArchiveDuration,
   type AutocompleteInteraction,
   type ChatInputCommandInteraction,
   type Interaction,
+  type Message as DiscordMessage,
   type MessageComponentInteraction,
   type ModalSubmitInteraction,
+  type ThreadChannel,
 } from 'discord.js'
 import type { Logger } from '@adonisjs/core/logger'
 import type { Secret } from '@adonisjs/core/helpers'
@@ -19,11 +23,14 @@ import { buildCommandsBody } from '#discord/command_localization'
 import { translator, type Translator } from '#lib/i18n'
 import type {
   AccessLevel,
+  CommandChannel,
   ComponentContext,
   ComponentHandler,
+  ConversationIO,
   DeferMode,
   InteractionUser,
   SlashCommand,
+  ThreadMessageHandler,
 } from '#discord/types'
 import type { ErrorReporter } from '#services/error_reporter'
 import type { SettingsService } from '#services/settings_service'
@@ -36,6 +43,11 @@ export interface DiscordServiceConfig {
   logger: Logger
   reporter: ErrorReporter
   settings: SettingsService
+  /**
+   * Intent privilégié Message Content (`DISCORD_MESSAGE_CONTENT`). Doit aussi
+   * être activé dans le portail Discord, sinon la connexion est refusée.
+   */
+  messageContent?: boolean
 }
 
 /** Niveau effectif d'un utilisateur ; `none` = aucune action possible. */
@@ -57,20 +69,33 @@ function failure(tr: Translator): Message {
  * le `customId` et la base, donc les boutons survivent aux redémarrages.
  */
 export class DiscordService {
-  readonly #client = new Client({ intents: [GatewayIntentBits.Guilds] })
+  readonly #client: Client
   readonly #commands = new Map<string, SlashCommand>()
   readonly #handlers = new Map<string, ComponentHandler>()
+  readonly #messageHandlers: ThreadMessageHandler[] = []
   #listening = false
 
-  constructor(private readonly config: DiscordServiceConfig) {}
+  constructor(private readonly config: DiscordServiceConfig) {
+    // GuildMessages (non privilégié) : messages des fils /advice. Sans
+    // MessageContent, Discord ne fournit que le contenu des messages qui
+    // mentionnent le bot.
+    const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages]
+    if (config.messageContent) intents.push(GatewayIntentBits.MessageContent)
+    this.#client = new Client({ intents })
+  }
 
   get isReady(): boolean {
     return this.#client.isReady()
   }
 
-  register(commands: SlashCommand[], handlers: ComponentHandler[]) {
+  register(
+    commands: SlashCommand[],
+    handlers: ComponentHandler[],
+    messageHandlers: ThreadMessageHandler[] = []
+  ) {
     for (const command of commands) this.#commands.set(command.name, command)
     for (const handler of handlers) this.#handlers.set(`${handler.kind}:${handler.prefix}`, handler)
+    this.#messageHandlers.push(...messageHandlers)
   }
 
   /**
@@ -95,6 +120,11 @@ export class DiscordService {
     this.#client.on(Events.InteractionCreate, (interaction) => {
       this.dispatch(interaction).catch((error) =>
         this.config.logger.error({ err: error }, 'interaction non traitée')
+      )
+    })
+    this.#client.on(Events.MessageCreate, (message) => {
+      this.onThreadMessage(message).catch((error) =>
+        this.config.logger.error({ err: error }, 'message de fil non traité')
       )
     })
     this.#client.on(Events.Error, (error) =>
@@ -149,11 +179,53 @@ export class DiscordService {
    * rôle autorisé (réglage `actorRoleId`) = actor. Seul le serveur configuré compte.
    */
   private async accessOf(interaction: Interaction): Promise<UserAccess> {
-    if (interaction.user.id === this.config.ownerId) return 'admin'
-    if (!interaction.inGuild() || interaction.guildId !== this.config.guildId) return 'none'
-    if (interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) return 'admin'
+    return this.memberAccess({
+      userId: interaction.user.id,
+      guildId: interaction.inGuild() ? interaction.guildId : null,
+      canManageGuild: interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild) ?? false,
+      member: interaction.member,
+    })
+  }
+
+  private async memberAccess(author: {
+    userId: string
+    guildId: string | null
+    canManageGuild: boolean
+    member: unknown
+  }): Promise<UserAccess> {
+    if (author.userId === this.config.ownerId) return 'admin'
+    if (author.guildId !== this.config.guildId) return 'none'
+    if (author.canManageGuild) return 'admin'
     const roleId = await this.config.settings.get('actorRoleId')
-    return roleId && memberHasRole(interaction.member, roleId) ? 'actor' : 'none'
+    return roleId && memberHasRole(author.member, roleId) ? 'actor' : 'none'
+  }
+
+  /**
+   * Message posté dans un fil du serveur : transmis aux gestionnaires de
+   * fils (`/advice`), qui ignorent les fils qui ne sont pas les leurs.
+   */
+  private async onThreadMessage(message: DiscordMessage) {
+    if (!this.#messageHandlers.length || !message.inGuild() || !message.channel.isThread()) return
+    if (message.author.id === this.#client.user?.id) return
+    const access = await this.memberAccess({
+      userId: message.author.id,
+      guildId: message.guildId,
+      canManageGuild: canManageGuild(message),
+      member: message.member,
+    })
+    const botUserId = this.#client.user?.id ?? ''
+    const incoming = {
+      threadId: message.channelId,
+      authorId: message.author.id,
+      authorIsBot: message.author.bot,
+      access,
+      content: message.content,
+      mentionsBot: message.mentions.users.has(botUserId),
+      botUserId,
+      messageContent: this.config.messageContent ?? false,
+    }
+    const io = threadIO(message.channel, message)
+    for (const handler of this.#messageHandlers) await handler.handle(incoming, io)
   }
 
   /**
@@ -194,6 +266,7 @@ export class DiscordService {
         user: toUser(interaction.user.id),
         subcommand,
         options,
+        channel: commandChannel(interaction),
       })
       if (!command.ephemeral && result.type === 'reply' && result.ephemeral === true) {
         // Réponse différée publiquement : on la retire au profit d'un message
@@ -373,6 +446,53 @@ async function respondImmediate(
       return
     case 'none':
       return
+  }
+}
+
+/**
+ * Salon de la commande ; seuls les salons texte du serveur acceptent un fil.
+ */
+function commandChannel(interaction: ChatInputCommandInteraction): CommandChannel | undefined {
+  const channel = interaction.channel
+  if (!channel) return undefined
+  if (channel.type !== ChannelType.GuildText) return { id: channel.id }
+  return {
+    id: channel.id,
+    openThread: async (name) => {
+      const thread = await channel.threads.create({
+        name,
+        // Aligné sur la clôture des conversations après 24 h sans message.
+        autoArchiveDuration: ThreadAutoArchiveDuration.OneDay,
+        type: ChannelType.PublicThread,
+      })
+      return { id: thread.id, url: thread.url, io: threadIO(thread) }
+    },
+  }
+}
+
+/**
+ * Envoi dans un fil, sans notification ; `origin` reçoit les réactions.
+ */
+function threadIO(thread: ThreadChannel, origin?: DiscordMessage): ConversationIO {
+  return {
+    send: async (text) => {
+      await thread.send({ content: text, allowedMentions: { parse: [] } })
+    },
+    sendTyping: async () => {
+      await thread.sendTyping()
+    },
+    react: async (emoji) => {
+      await origin?.react(emoji)
+    },
+  }
+}
+
+function canManageGuild(message: DiscordMessage<true>): boolean {
+  try {
+    return message.member?.permissions.has(PermissionFlagsBits.ManageGuild) ?? false
+  } catch {
+    // Rôles du membre absents du cache : on s'en tient au rôle autorisé.
+    return false
   }
 }
 

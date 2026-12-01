@@ -11,6 +11,8 @@ const botConfig = {
   /** Propriétaire initial : toujours autorisé, même sans rôle configuré. */
   ownerId: env.get('DISCORD_OWNER_ID'),
   guildId: env.get('DISCORD_GUILD_ID'),
+  /** Intent privilégié Message Content (fils `/advice`), à activer aussi dans le portail. */
+  messageContent: env.get('DISCORD_MESSAGE_CONTENT') ?? false,
   firefly: {
     url: env.get('FIREFLY_URL'),
     publicUrl: env.get('FIREFLY_PUBLIC_URL').replace(/\/$/, ''),

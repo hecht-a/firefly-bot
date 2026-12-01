@@ -115,6 +115,37 @@ test.group('IA / client', (group) => {
     assert.notProperty(haiku, 'fallbacks')
   })
 
+  test('modèle imposé par la requête : remplace le réglage, usage inchangé', async ({ assert }) => {
+    const fake = fakeAnthropic()
+    const ai = new AiClient({ settings, notifier: notifier().notifier, client: fake.client })
+    await ai.create({
+      usage: 'advice',
+      model: 'claude-haiku-5-5',
+      system: 'S',
+      messages: [{ role: 'user', content: 'Q' }],
+    })
+    assert.equal(fake.requests[0].model, 'claude-haiku-5-5')
+    assert.notProperty(fake.requests[0], 'fallbacks')
+    const [row] = await db.from('ai_usage').select('usage', 'model')
+    assert.deepEqual({ ...row }, { usage: 'advice', model: 'claude-haiku-5-5' })
+
+    // L'usage désactivé reste refusé, même avec un modèle imposé.
+    await settings.set('ai', {
+      ...DEFAULT_SETTINGS.ai,
+      enabled: { ...DEFAULT_SETTINGS.ai.enabled, advice: false },
+    })
+    await assert.rejects(
+      () =>
+        ai.create({
+          usage: 'advice',
+          model: 'claude-haiku-5-5',
+          system: 'S',
+          messages: [{ role: 'user', content: 'Q' }],
+        }),
+      AiUnavailableError
+    )
+  })
+
   test('consommation enregistrée et coût estimé', async ({ assert }) => {
     const ai = new AiClient({
       settings,
