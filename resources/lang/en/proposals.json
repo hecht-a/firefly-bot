@@ -28,7 +28,11 @@
   "kinds": {
     "transaction": "Add a transaction",
     "rule": "Create a rule",
-    "bulk": "Bulk classification"
+    "bulk": "Bulk classification",
+    "budget": "Create a budget",
+    "budget_limit": "Budget limit",
+    "category": "Create a category",
+    "piggy_bank": "Create a piggy bank"
   },
   "transaction": {
     "title": "🧾 Proposed expense: {amount}",
@@ -50,5 +54,102 @@
     "notUnderstood": "I could not understand the expense: {reason}\nExample: “12 bakery yesterday”.",
     "noReason": "amount or description missing.",
     "invalid": "Proposal rejected: {error}"
+  },
+  "invalid": {
+    "input": "Unreadable proposal.",
+    "field": "The “{key}” field must be text.",
+    "name": "The name must be 1 to {max} characters long.",
+    "amount": "The amount must be between {min} and {max}.",
+    "unknownBudget": "Unknown budget “{name}”. Active budgets: {names}",
+    "unknownCategory": "Unknown category “{name}”. Categories: {names}"
+  },
+  "rule": {
+    "title": "📏 Proposed rule: {name}",
+    "description": "Transactions whose description contains “{keyword}” will be renamed “{name}”.",
+    "keyword": "Keyword",
+    "budget": "Budget",
+    "category": "Category",
+    "matches": "Matching withdrawals ({days} d)",
+    "examples": "Examples",
+    "noExample": "No recent transaction: the rule will apply to the next ones.",
+    "summary": "Rule “{name}” (keyword “{keyword}”) → {target}",
+    "result": "Rules",
+    "invalid": {
+      "name": "The merchant name must be 1 to {max} characters long.",
+      "keyword": "The keyword must be {min} to {max} characters long.",
+      "nothing": "Give at least a budget or a category.",
+      "exists": "A rule already looks for “{keyword}”: “{title}”.",
+      "tooBroad": "Keyword too broad: {count} withdrawals over 12 months (at most {max}). Pick a more specific keyword."
+    }
+  },
+  "bulk": {
+    "title": "🗂️ Classification of {count} transaction(s)",
+    "description": "Withdrawals from {start} to {end}.",
+    "count": "Transactions",
+    "total": "Total",
+    "budget": "New budget",
+    "category": "New category",
+    "list": "Transactions (before → after)",
+    "more": "… and {count} more",
+    "summary": "Classification of {count} transaction(s) ({total}) → {target}",
+    "doneTitle": "🗂️ {count} transaction(s) reclassified",
+    "result": "{applied} applied, {skipped} skipped (changed in the meantime), {failed} failed",
+    "resultLabel": "Result",
+    "allFailed": "None of the {count} transactions could be updated.",
+    "invalid": {
+      "date": "Unreadable “{key}” date (YYYY-MM-DD).",
+      "order": "The end of the period is before its start.",
+      "range": "Period too long: at most {days} days.",
+      "nothing": "Give a new budget or a new category.",
+      "empty": "No transaction to reclassify with these criteria.",
+      "tooMany": "{count} transactions match (at most {max}): narrow the period or the criteria."
+    }
+  },
+  "budget": {
+    "title": "💰 Proposed budget: {name}",
+    "name": "Name",
+    "limit": "Limit ({month})",
+    "summary": "Budget “{name}”",
+    "summaryLimit": "Budget “{name}”, limit {amount} this month",
+    "invalid": {
+      "exists": "The budget “{name}” already exists."
+    }
+  },
+  "budget_limit": {
+    "title": "💰 Proposed limit: {name}",
+    "budget": "Budget",
+    "month": "Month",
+    "change": "Limit",
+    "summary": "Limit of “{name}” set to {amount} for {month}",
+    "invalid": {
+      "budget": "Give the budget.",
+      "month": "The month must be the current or the next one (YYYY-MM).",
+      "unchanged": "The limit is already {amount}."
+    }
+  },
+  "category": {
+    "title": "🏷️ Proposed category: {name}",
+    "description": "Expense category added to the bot's categories (like /category add).",
+    "name": "Name",
+    "summary": "Category “{name}”",
+    "next": "Next",
+    "invalid": {
+      "exists": "The category “{name}” already exists."
+    }
+  },
+  "piggy_bank": {
+    "title": "🐷 Proposed piggy bank: {name}",
+    "target": "Target",
+    "date": "Target date",
+    "account": "Savings account",
+    "summary": "Piggy bank “{name}” of {amount} on {account}",
+    "invalid": {
+      "date": "Unreadable target date (YYYY-MM-DD).",
+      "dateRange": "The target date must be in the future, at most {years} years ahead.",
+      "noSavings": "No savings account configured: use /config savings first.",
+      "account": "Account “{account}” is not a configured savings account: {names}",
+      "accountChanged": "The savings account “{account}” changed since the proposal: ask again.",
+      "exists": "The piggy bank “{name}” already exists."
+    }
   }
 }

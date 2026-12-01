@@ -1,4 +1,10 @@
 import app from '@adonisjs/core/services/app'
+import BudgetLimitProposal from '#features/proposals/budget_limit_proposal'
+import BudgetProposal from '#features/proposals/budget_proposal'
+import BulkProposal from '#features/proposals/bulk_proposal'
+import CategoryProposal from '#features/proposals/category_proposal'
+import PiggyBankProposal from '#features/proposals/piggy_bank_proposal'
+import RuleProposal from '#features/proposals/rule_proposal'
 import TransactionProposal from '#features/proposals/transaction_proposal'
 import type { ProposalType } from '#features/proposals/types'
 
@@ -11,6 +17,12 @@ import type { ProposalType } from '#features/proposals/types'
  */
 const TYPES = {
   transaction: TransactionProposal,
+  rule: RuleProposal,
+  bulk: BulkProposal,
+  budget: BudgetProposal,
+  budget_limit: BudgetLimitProposal,
+  category: CategoryProposal,
+  piggy_bank: PiggyBankProposal,
 }
 
 export type ProposalKind = keyof typeof TYPES

@@ -6,11 +6,15 @@ import type {
   Bill,
   Budget,
   BudgetLimit,
+  BudgetLimitStoreInput,
+  BudgetStoreInput,
   Category,
   ChartDataSet,
   JournalFields,
   InsightEntry,
   ListResponse,
+  PiggyBank,
+  PiggyBankStoreInput,
   Resource,
   Rule,
   RuleGroup,
@@ -225,6 +229,48 @@ export class FireflyClient extends EventEmitter<{
 
   async listBudgetLimits(budgetId: string, period: { start: string; end: string }) {
     return this.paginate<BudgetLimit>(`/budgets/${budgetId}/limits`, period)
+  }
+
+  async createBudget(input: BudgetStoreInput): Promise<Resource<Budget>> {
+    const res = await this.request<SingleResponse<Budget>>('POST', '/budgets', { body: input })
+    return res.data
+  }
+
+  async createBudgetLimit(
+    budgetId: string,
+    input: BudgetLimitStoreInput
+  ): Promise<Resource<BudgetLimit>> {
+    const res = await this.request<SingleResponse<BudgetLimit>>(
+      'POST',
+      `/budgets/${budgetId}/limits`,
+      { body: input }
+    )
+    return res.data
+  }
+
+  /** Nouveau montant d'une limite existante (`BudgetLimitUpdate`). */
+  async updateBudgetLimit(
+    budgetId: string,
+    limitId: string,
+    input: { amount: string; fire_webhooks: boolean }
+  ): Promise<Resource<BudgetLimit>> {
+    const res = await this.request<SingleResponse<BudgetLimit>>(
+      'PUT',
+      `/budgets/${budgetId}/limits/${limitId}`,
+      { body: input }
+    )
+    return res.data
+  }
+
+  async listPiggyBanks() {
+    return this.paginate<PiggyBank>('/piggy-banks')
+  }
+
+  async createPiggyBank(input: PiggyBankStoreInput): Promise<Resource<PiggyBank>> {
+    const res = await this.request<SingleResponse<PiggyBank>>('POST', '/piggy-banks', {
+      body: input,
+    })
+    return res.data
   }
 
   async listBills(period?: { start: string; end: string }) {

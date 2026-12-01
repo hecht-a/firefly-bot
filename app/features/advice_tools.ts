@@ -8,12 +8,21 @@ import { FireflyClient } from '#services/firefly_client'
 import { redact } from '#services/ai/redact'
 import { clip } from '#lib/format'
 import type { Translator } from '#lib/i18n'
-import { sameMerchantAs } from '#lib/merchant'
 import { addDays, currentMonth, daysBetween, isValidMonth, monthPeriod, today } from '#lib/period'
+import {
+  TRANSACTION_TYPES,
+  filterTransactions,
+  isValidIsoDate,
+  type TransactionSearch,
+  type TransactionTypeFilter,
+} from '#lib/transaction_search'
 import type { Transaction } from '#types/firefly'
 
+export { filterTransactions, isValidIsoDate, type TransactionSearch } from '#lib/transaction_search'
+
 /*
- * Outils de `/advice` (U2), tous en lecture seule sur Firefly. Les entrées
+ * Outils de lecture de `/advice` (U2), en lecture seule sur Firefly (les
+ * outils de proposition sont dans `#features/advice_proposal_tools`). Les entrées
  * viennent du modèle : elles sont validées ici. Les sorties sont du JSON
  * compact, libellés passés par `redact()`, tailles plafonnées.
  */
@@ -23,10 +32,6 @@ export const MAX_TRANSACTIONS = 100
 /** Plage maximale de `search_transactions`, en jours. */
 export const MAX_RANGE_DAYS = 366
 const DESCRIPTION_MAX_CHARS = 80
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-const TRANSACTION_TYPES = ['withdrawal', 'deposit', 'all'] as const
-type TransactionTypeFilter = (typeof TRANSACTION_TYPES)[number]
 
 /** Entrée refusée : renvoyée au modèle comme `tool_result` en erreur. */
 export class ToolInputError extends Error {
@@ -123,6 +128,12 @@ export const ADVICE_TOOLS: Anthropic.Beta.BetaTool[] = [
       "The user's goals (monthly savings, dated project, spending cap, free text) with their progress this month, computed by the bot.",
     input_schema: { type: 'object', properties: {}, additionalProperties: false },
   },
+  {
+    name: 'get_piggy_banks',
+    description:
+      'Active piggy banks (savings targets in Firefly): target amount, amount saved so far, target date and savings account.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
 ]
 
 /* ------------------------------------------------------------------ */
@@ -145,12 +156,6 @@ function optionalString(input: Input, key: string): string | undefined {
   return value.trim() || undefined
 }
 
-export function isValidIsoDate(value: string): boolean {
-  if (!ISO_DATE.test(value)) return false
-  const date = new Date(`${value}T12:00:00Z`)
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
-}
-
 function requiredDate(input: Input, key: string): string {
   const value = optionalString(input, key)
   if (!value || !isValidIsoDate(value)) throw new ToolInputError(`${key} must be a date YYYY-MM-DD`)
@@ -165,15 +170,6 @@ function monthInput(input: Input, required: boolean): string {
   }
   if (!isValidMonth(value)) throw new ToolInputError('month must be YYYY-MM')
   return value
-}
-
-export interface TransactionSearch {
-  start: string
-  end: string
-  type: TransactionTypeFilter
-  budget?: string
-  category?: string
-  merchant?: string
 }
 
 /**
@@ -207,37 +203,6 @@ export function parseTransactionSearch(raw: unknown): TransactionSearch {
 
 const amountOf = (t: Transaction) => Math.abs(Number.parseFloat(t.amount) || 0)
 const round2 = (value: number) => Math.round(value * 100) / 100
-const sameText = (a: string | null | undefined, b: string) =>
-  (a ?? '').trim().toLowerCase() === b.toLowerCase()
-
-/**
- * Filtres côté bot : budget et catégorie par nom exact (casse ignorée),
- * commerçant reconnu comme les anomalies (`sameMerchantAs`) ou par inclusion
- * dans le commerçant ou le libellé.
- */
-export function filterTransactions(
-  transactions: Transaction[],
-  search: TransactionSearch
-): Transaction[] {
-  const merchant = search.merchant?.toLowerCase()
-  const sameMerchant = search.merchant
-    ? sameMerchantAs({ description: search.merchant, destination_name: search.merchant })
-    : null
-  return transactions.filter((t) => {
-    if (search.type !== 'all' && t.type !== search.type) return false
-    if (search.budget && !sameText(t.budget_name, search.budget)) return false
-    if (search.category && !sameText(t.category_name, search.category)) return false
-    if (merchant) {
-      const counterparty = t.type === 'deposit' ? t.source_name : t.destination_name
-      const included =
-        (counterparty ?? '').toLowerCase().includes(merchant) ||
-        t.description.toLowerCase().includes(merchant)
-      if (!included && !sameMerchant!(t)) return false
-    }
-    return true
-  })
-}
-
 /**
  * Résultat compact : comptes et total sur toutes les correspondances, au plus
  * `MAX_TRANSACTIONS` lignes (les plus grosses), triées par date.
@@ -309,6 +274,8 @@ export default class AdviceTools {
         const goals = await app.container.make(Goals)
         return { goals: redact(await goals.goalsContext(tr)) }
       }
+      case 'get_piggy_banks':
+        return this.getPiggyBanks()
       default:
         throw new ToolInputError(`unknown tool ${name}`)
     }
@@ -360,6 +327,23 @@ export default class AdviceTools {
           amount_max: round2(Number.parseFloat(b.amount_max) || 0),
           frequency: b.skip > 0 ? `${b.repeat_freq} (every ${b.skip + 1})` : b.repeat_freq,
           next_expected: (b.next_expected_match ?? b.pay_dates?.[0] ?? null)?.slice(0, 10) ?? null,
+        })),
+    }
+  }
+
+  private async getPiggyBanks() {
+    const piggyBanks = await this.firefly.listPiggyBanks()
+    const amount = (value: string | null | undefined) =>
+      value === null || value === undefined ? null : round2(Number.parseFloat(value) || 0)
+    return {
+      piggy_banks: piggyBanks
+        .filter((p) => p.attributes.active !== false)
+        .map(({ attributes: p }) => ({
+          name: redact(p.name),
+          target_amount: amount(p.target_amount),
+          saved: amount(p.current_amount) ?? 0,
+          target_date: p.target_date?.slice(0, 10) ?? null,
+          accounts: (p.accounts ?? []).map((a) => redact(a.name ?? '-')),
         })),
     }
   }

@@ -370,6 +370,13 @@ test.group('Advice · conversation', (group) => {
         'get_subscriptions',
         'get_month_report',
         'get_goals',
+        'get_piggy_banks',
+        'propose_rule',
+        'propose_bulk_classification',
+        'propose_budget',
+        'propose_budget_limit',
+        'propose_category',
+        'propose_piggy_bank',
       ]
     )
     const firstUser = one.messages[0].content as string

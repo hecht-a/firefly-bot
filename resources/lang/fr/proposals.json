@@ -28,7 +28,11 @@
   "kinds": {
     "transaction": "Ajout d’une opération",
     "rule": "Création d’une règle",
-    "bulk": "Classement en lot"
+    "bulk": "Classement en lot",
+    "budget": "Création d’un budget",
+    "budget_limit": "Limite de budget",
+    "category": "Création d’une catégorie",
+    "piggy_bank": "Création d’une tirelire"
   },
   "transaction": {
     "title": "🧾 Dépense proposée : {amount}",
@@ -50,5 +54,102 @@
     "notUnderstood": "Je n’ai pas compris la dépense : {reason}\nExemple : « 12 € boulangerie hier ».",
     "noReason": "montant ou description manquant.",
     "invalid": "Proposition refusée : {error}"
+  },
+  "invalid": {
+    "input": "Proposition illisible.",
+    "field": "Le champ « {key} » doit être un texte.",
+    "name": "Le nom doit faire entre 1 et {max} caractères.",
+    "amount": "Le montant doit être compris entre {min} et {max}.",
+    "unknownBudget": "Budget « {name} » inconnu. Budgets actifs : {names}",
+    "unknownCategory": "Catégorie « {name} » inconnue. Catégories : {names}"
+  },
+  "rule": {
+    "title": "📏 Règle proposée : {name}",
+    "description": "Les opérations dont le libellé contient « {keyword} » seront renommées « {name} ».",
+    "keyword": "Mot-clé",
+    "budget": "Budget",
+    "category": "Catégorie",
+    "matches": "Retraits concernés ({days} j)",
+    "examples": "Exemples",
+    "noExample": "Aucune opération récente : la règle s’appliquera aux prochaines.",
+    "summary": "Règle « {name} » (mot-clé « {keyword} ») → {target}",
+    "result": "Règles",
+    "invalid": {
+      "name": "Le nom du commerçant doit faire entre 1 et {max} caractères.",
+      "keyword": "Le mot-clé doit faire entre {min} et {max} caractères.",
+      "nothing": "Indique au moins un budget ou une catégorie.",
+      "exists": "Une règle cherche déjà « {keyword} » : « {title} ».",
+      "tooBroad": "Mot-clé trop large : {count} retraits sur 12 mois (au plus {max}). Choisis un mot-clé plus précis."
+    }
+  },
+  "bulk": {
+    "title": "🗂️ Classement de {count} opération(s)",
+    "description": "Retraits du {start} au {end}.",
+    "count": "Opérations",
+    "total": "Total",
+    "budget": "Nouveau budget",
+    "category": "Nouvelle catégorie",
+    "list": "Opérations (avant → après)",
+    "more": "… et {count} autre(s)",
+    "summary": "Classement de {count} opération(s) ({total}) → {target}",
+    "doneTitle": "🗂️ {count} opération(s) reclassée(s)",
+    "result": "{applied} appliquée(s), {skipped} ignorée(s) (modifiée(s) entre-temps), {failed} en échec",
+    "resultLabel": "Résultat",
+    "allFailed": "Aucune des {count} opérations n’a pu être modifiée.",
+    "invalid": {
+      "date": "Date « {key} » illisible (AAAA-MM-JJ).",
+      "order": "La fin de la période est avant son début.",
+      "range": "Période trop longue : {days} jours au plus.",
+      "nothing": "Indique un nouveau budget ou une nouvelle catégorie.",
+      "empty": "Aucune opération à reclasser avec ces critères.",
+      "tooMany": "{count} opérations correspondent (au plus {max}) : resserre la période ou les critères."
+    }
+  },
+  "budget": {
+    "title": "💰 Budget proposé : {name}",
+    "name": "Nom",
+    "limit": "Limite ({month})",
+    "summary": "Budget « {name} »",
+    "summaryLimit": "Budget « {name} », limite {amount} ce mois-ci",
+    "invalid": {
+      "exists": "Le budget « {name} » existe déjà."
+    }
+  },
+  "budget_limit": {
+    "title": "💰 Limite proposée : {name}",
+    "budget": "Budget",
+    "month": "Mois",
+    "change": "Limite",
+    "summary": "Limite de « {name} » à {amount} pour {month}",
+    "invalid": {
+      "budget": "Indique le budget.",
+      "month": "Le mois doit être le mois courant ou le suivant (AAAA-MM).",
+      "unchanged": "La limite est déjà de {amount}."
+    }
+  },
+  "category": {
+    "title": "🏷️ Catégorie proposée : {name}",
+    "description": "Catégorie de dépense ajoutée aux catégories du bot (comme /categorie ajouter).",
+    "name": "Nom",
+    "summary": "Catégorie « {name} »",
+    "next": "Ensuite",
+    "invalid": {
+      "exists": "La catégorie « {name} » existe déjà."
+    }
+  },
+  "piggy_bank": {
+    "title": "🐷 Tirelire proposée : {name}",
+    "target": "Objectif",
+    "date": "Date cible",
+    "account": "Compte d’épargne",
+    "summary": "Tirelire « {name} » de {amount} sur {account}",
+    "invalid": {
+      "date": "Date cible illisible (AAAA-MM-JJ).",
+      "dateRange": "La date cible doit être dans le futur, à {years} ans au plus.",
+      "noSavings": "Aucun compte d’épargne réglé : utilise /config epargne d’abord.",
+      "account": "Compte « {account} » absent des comptes d’épargne réglés : {names}",
+      "accountChanged": "Le compte d’épargne « {account} » a changé depuis la proposition : refais la demande.",
+      "exists": "La tirelire « {name} » existe déjà."
+    }
   }
 }

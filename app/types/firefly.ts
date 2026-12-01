@@ -115,6 +115,50 @@ export interface Bill {
   paid_dates?: { transaction_group_id: string; transaction_journal_id: string; date: string }[]
 }
 
+/** Création d'un budget (`BudgetStore`). */
+export interface BudgetStoreInput {
+  name: string
+  active?: boolean
+  fire_webhooks: boolean
+}
+
+/** Création d'une limite de budget (`BudgetLimitStore`, route `/budgets/{id}/limits`). */
+export interface BudgetLimitStoreInput {
+  start: string
+  end: string
+  amount: string
+  fire_webhooks: boolean
+}
+
+export interface PiggyBankAccount {
+  account_id?: string
+  name?: string
+  current_amount?: string
+}
+
+export interface PiggyBank {
+  name: string
+  active?: boolean
+  target_amount: string | null
+  current_amount?: string
+  start_date?: string
+  target_date?: string | null
+  accounts?: PiggyBankAccount[]
+}
+
+/**
+ * Création d'une tirelire (`PiggyBankStore`). Le compte est envoyé sous `id`
+ * (spec OpenAPI `PiggyBankAccountStore`) et sous `account_id` (nom lu par
+ * Firefly dans sa requête de création) : la clé en trop est ignorée.
+ */
+export interface PiggyBankStoreInput {
+  name: string
+  accounts: { id: string; account_id: string; current_amount?: string }[]
+  target_amount: string | null
+  start_date: string
+  target_date?: string | null
+}
+
 export interface RuleGroup {
   title: string
   active: boolean

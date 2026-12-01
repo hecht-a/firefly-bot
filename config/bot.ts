@@ -46,3 +46,18 @@ export function transactionUrl(groupId: string): string {
 export function searchUrl(query: string): string {
   return `${botConfig.firefly.publicUrl}/search?search=${encodeURIComponent(query)}`
 }
+
+/** Lien public vers une règle Firefly (édition). */
+export function ruleUrl(ruleId: string): string {
+  return `${botConfig.firefly.publicUrl}/rules/edit/${ruleId}`
+}
+
+/** Lien public vers un budget Firefly. */
+export function budgetUrl(budgetId: string): string {
+  return `${botConfig.firefly.publicUrl}/budgets/show/${budgetId}`
+}
+
+/** Lien public vers une tirelire Firefly. */
+export function piggyBankUrl(piggyBankId: string): string {
+  return `${botConfig.firefly.publicUrl}/piggy-banks/show/${piggyBankId}`
+}

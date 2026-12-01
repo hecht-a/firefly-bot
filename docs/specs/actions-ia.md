@@ -56,7 +56,7 @@ Hors périmètre de cette version (pistes ultérieures) : montant d'abonnement, 
 
 ## Données
 
-Table `ai_proposals` : id, kind (rule | transaction | bulk), payload (JSON validé), status (pending | applied | cancelled | expired | failed), thread_id (nullable), message_id, created_by, created_at, decided_by, decided_at, result (JSON).
+Table `ai_proposals` : id, kind (transaction | rule | bulk | budget | budget_limit | category | piggy_bank), payload (JSON validé), status (pending | applied | cancelled | expired | failed), thread_id (nullable), message_id, created_by, created_at, decided_by, decided_at, result (JSON).
 
 ## Coût
 
