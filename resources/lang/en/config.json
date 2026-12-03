@@ -72,7 +72,9 @@
       "claude-opus-5-5": "Claude Opus 5.5",
       "claude-sonnet-5-5": "Claude Sonnet 5.5",
       "claude-haiku-5-5": "Claude Haiku 5.5"
-    }
+    },
+    "breakdown": "This month by usage",
+    "breakdownLine": "{usage}: {calls, plural, one {# call} other {# calls}} · {cost} · cache {cache}"
   },
   "errors": {
     "invalid": "{label}: {reason}",

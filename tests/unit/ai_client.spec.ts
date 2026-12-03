@@ -113,6 +113,45 @@ test.group('IA / client', (group) => {
     })
     assert.equal(haiku.model, 'claude-haiku-5-5')
     assert.notProperty(haiku, 'fallbacks')
+    // Appel isolé : pas de cache de l'historique (écriture sans relecture).
+    assert.notProperty(opus, 'cache_control')
+  })
+
+  test('conversation : cache automatique de l’historique demandé', async ({ assert }) => {
+    const fake = fakeAnthropic()
+    const ai = new AiClient({ settings, notifier: notifier().notifier, client: fake.client })
+    await ai.create({
+      usage: 'advice',
+      system: 'S',
+      messages: [{ role: 'user', content: 'Q' }],
+      cacheConversation: true,
+    })
+    assert.deepEqual(fake.requests[0].cache_control, { type: 'ephemeral' })
+  })
+
+  test('détail du mois par usage : appels, coût, part lue en cache', async ({ assert }) => {
+    const ai = new AiClient({
+      settings,
+      notifier: notifier().notifier,
+      client: fakeAnthropic({ usage: { input_tokens: 1000, cache_read_input_tokens: 3000 } })
+        .client,
+    })
+    const call = (usage: 'advice' | 'suggestions') =>
+      ai.create({ usage, system: 'S', messages: [{ role: 'user', content: 'Q' }] })
+    await call('advice')
+    await call('advice')
+    await call('suggestions')
+
+    const breakdown = await ai.monthBreakdown()
+    assert.deepEqual(
+      breakdown.map((b) => [b.usage, b.calls]),
+      [
+        ['advice', 2],
+        ['suggestions', 1],
+      ]
+    )
+    assert.equal(breakdown[0].cacheReadShare, 0.75)
+    assert.isAbove(breakdown[0].costMicroUsd, breakdown[1].costMicroUsd)
   })
 
   test('modèle imposé par la requête : remplace le réglage, usage inchangé', async ({ assert }) => {

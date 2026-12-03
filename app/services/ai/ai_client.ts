@@ -53,6 +53,20 @@ export interface AiRequest {
    * `advice` réglée sur Opus). Activation et plafond restent ceux de l'usage.
    */
   model?: AiModel
+  /**
+   * Conversation qui s'allonge (boucle d'outils, fil) : met aussi en cache
+   * l'historique, relu à 5 % du prix d'entrée au tour suivant. Inutile pour
+   * un appel isolé (surcoût d'écriture sans relecture).
+   */
+  cacheConversation?: boolean
+}
+
+export interface UsageBreakdown {
+  usage: AiUsage
+  calls: number
+  costMicroUsd: number
+  /** Part de l'entrée lue en cache, de 0 à 1. */
+  cacheReadShare: number
 }
 
 export interface AiClientConfig {
@@ -109,6 +123,8 @@ export class AiClient {
         ...(request.outputFormat ? { format: request.outputFormat } : {}),
       },
       ...(request.tools ? { tools: request.tools } : {}),
+      // Cache automatique : le repère suit la fin de l'historique à chaque tour.
+      ...(request.cacheConversation ? { cache_control: { type: 'ephemeral' as const } } : {}),
       ...(withFallback ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const } : {}),
     })
 
@@ -140,6 +156,37 @@ export class AiClient {
       .sum('cost_micro_usd as total')
       .first()
     return Number(row?.total ?? 0)
+  }
+
+  /**
+   * Détail du mois par usage : appels, coût et part de l'entrée lue en cache
+   * (signe de santé du cache : une conversation bien cachée dépasse 80 %).
+   */
+  async monthBreakdown(month: string = currentMonth()): Promise<UsageBreakdown[]> {
+    const rows = await db
+      .from('ai_usage')
+      .where('month', month)
+      .groupBy('usage')
+      .select('usage')
+      .count('* as calls')
+      .sum('cost_micro_usd as cost')
+      .sum('input_tokens as input')
+      .sum('cache_read_tokens as cache_read')
+      .sum('cache_write_tokens as cache_write')
+    return rows
+      .map((row) => {
+        const input = Number(row.input ?? 0)
+        const cacheRead = Number(row.cache_read ?? 0)
+        const cacheWrite = Number(row.cache_write ?? 0)
+        const totalInput = input + cacheRead + cacheWrite
+        return {
+          usage: row.usage as AiUsage,
+          calls: Number(row.calls ?? 0),
+          costMicroUsd: Number(row.cost ?? 0),
+          cacheReadShare: totalInput > 0 ? cacheRead / totalInput : 0,
+        }
+      })
+      .sort((a, b) => b.costMicroUsd - a.costMicroUsd)
   }
 
   private async record(usage: AiUsage, response: Anthropic.Beta.BetaMessage): Promise<void> {

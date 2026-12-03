@@ -3,7 +3,7 @@ import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
 import type Anthropic from '@anthropic-ai/sdk'
 import { DateTime } from 'luxon'
-import Advice, { ALL_ADVICE_TOOLS } from '#features/advice'
+import Advice, { ALL_ADVICE_TOOLS, PROMPT_VERSION } from '#features/advice'
 import { PROPOSAL_TOOLS, proposalUpdatesBlock } from '#features/advice_proposal_tools'
 import { selectTransactions } from '#features/proposals/bulk_proposal'
 import { nextMonth } from '#features/proposals/budget_limit_proposal'
@@ -861,6 +861,7 @@ test.group('Propositions · outils /advice', (group) => {
       ],
       closedNoticeSent: false,
       lastActivityAt: DateTime.now(),
+      promptVersion: PROMPT_VERSION,
     })
 
   test('définitions : schémas sans contraintes non supportées, outils à la fin', ({ assert }) => {

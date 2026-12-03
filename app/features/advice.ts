@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { inject } from '@adonisjs/core'
 import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
@@ -102,6 +103,17 @@ export const NOTES_FORMAT: Anthropic.Beta.BetaJSONOutputFormat = {
  * invalidés).
  */
 export const ALL_ADVICE_TOOLS: Anthropic.Beta.BetaTool[] = [...ADVICE_TOOLS, ...PROPOSAL_TOOLS]
+
+/**
+ * Empreinte des consignes et des outils. Un fil ouvert avec une autre version
+ * (mise à jour du bot) ne peut pas continuer : son historique contient des
+ * blocs de raisonnement liés aux anciens outils, que l'API refuserait.
+ */
+export const PROMPT_VERSION = createHash('sha256')
+  .update(ADVICE_SYSTEM)
+  .update(JSON.stringify(ALL_ADVICE_TOOLS))
+  .digest('hex')
+  .slice(0, 16)
 
 const UPDATES_BLOCK = /^<proposal_updates>\n[\s\S]*?\n<\/proposal_updates>\n+/
 
@@ -223,7 +235,7 @@ export interface ConversationResult {
 /* Service                                                              */
 /* ------------------------------------------------------------------ */
 
-export type CloseReason = 'inactive' | 'limit'
+export type CloseReason = 'inactive' | 'limit' | 'updated'
 
 @inject()
 export default class Advice {
@@ -262,6 +274,7 @@ export default class Advice {
       status: 'open',
       exchanges: 0,
       messages: [],
+      promptVersion: PROMPT_VERSION,
       closedNoticeSent: false,
       lastActivityAt: now,
     })
@@ -297,6 +310,10 @@ export default class Advice {
     }
     if (generating.has(thread.threadId)) {
       await io.react(BUSY_REACTION).catch(() => {})
+      return
+    }
+    if (thread.promptVersion !== PROMPT_VERSION) {
+      await this.close(thread, 'updated')
       return
     }
     const question = stripBotMention(message.content, message.botUserId)
@@ -455,6 +472,7 @@ export default class Advice {
         tools: ALL_ADVICE_TOOLS,
         maxTokens: MAX_TOKENS,
         effort: 'medium',
+        cacheConversation: true,
       })
       messages.push({
         role: 'assistant',

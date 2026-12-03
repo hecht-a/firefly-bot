@@ -7,6 +7,7 @@ import Advice, {
   ADVICE_SYSTEM,
   MAX_EXCHANGES,
   MAX_TOOL_ROUNDS,
+  PROMPT_VERSION,
   SUMMARY_MODEL,
   buildFirstPrompt,
   parseNotes,
@@ -14,9 +15,12 @@ import Advice, {
   threadName,
 } from '#features/advice'
 import {
+  MAX_GROUPS,
   MAX_TRANSACTIONS,
   ToolInputError,
   filterTransactions,
+  groupedResult,
+  parseGroupBy,
   parseTransactionSearch,
   transactionsResult,
 } from '#features/advice_tools'
@@ -214,6 +218,41 @@ test.group('Advice · outils (pur)', () => {
     assert.isFalse(transactionsResult(many.slice(0, 3)).truncated)
   })
 
+  test('regroupement : totaux exacts par commerçant, budget, mois', ({ assert }) => {
+    const matches = [
+      tx({ amount: '10.10', destination_name: 'Picard', budget_name: 'Courses' }),
+      tx({ amount: '20.20', destination_name: 'Picard', budget_name: 'Courses' }),
+      tx({ amount: '50', destination_name: 'Fnac', budget_name: null, date: '2026-10-02' }),
+    ]
+    const byMerchant = groupedResult(matches, 'merchant')
+    assert.equal(byMerchant.count, 3)
+    assert.equal(byMerchant.total, 80.3)
+    assert.deepEqual(byMerchant.groups, [
+      { merchant: 'Fnac', count: 1, total: 50 },
+      { merchant: 'Picard', count: 2, total: 30.3 },
+    ])
+    assert.deepEqual(groupedResult(matches, 'budget').groups[1], {
+      budget: 'Courses',
+      count: 2,
+      total: 30.3,
+    })
+    assert.deepEqual(
+      groupedResult(matches, 'month').groups.map((g) => g.month),
+      ['2026-10', '2026-11']
+    )
+
+    const many = Array.from({ length: MAX_GROUPS + 5 }, (_, i) =>
+      tx({ destination_name: `Commerçant ${i}` })
+    )
+    const capped = groupedResult(many, 'merchant')
+    assert.lengthOf(capped.groups, MAX_GROUPS)
+    assert.isTrue(capped.truncated)
+
+    assert.isUndefined(parseGroupBy({}))
+    assert.equal(parseGroupBy({ group_by: 'category' }), 'category')
+    assert.throws(() => parseGroupBy({ group_by: 'day' }), ToolInputError)
+  })
+
   test('prompt, mentions, nom de fil, notes', ({ assert }) => {
     const prompt = buildFirstPrompt({
       question: 'Je peux me permettre un week-end à 400 € ?',
@@ -323,6 +362,7 @@ test.group('Advice · conversation', (group) => {
       ],
       closedNoticeSent: false,
       lastActivityAt: DateTime.now(),
+      promptVersion: PROMPT_VERSION,
       ...overrides,
     })
 
@@ -524,9 +564,28 @@ test.group('Advice · conversation', (group) => {
     const messages = requests[0].messages as Record<string, any>[]
     assert.lengthOf(messages, 3)
     assert.deepEqual(messages[2], { role: 'user', content: 'Et le mois dernier ?' })
+    // Historique mis en cache : relu à prix réduit au tour suivant.
+    assert.deepEqual(requests[0].cache_control, { type: 'ephemeral' })
     assert.deepEqual(sent, ['Le mois dernier : 120 €.'])
     const thread = await AdviceThread.findByOrFail('threadId', '900000000000000001')
     assert.equal(thread.exchanges, 2)
+  })
+
+  test('fil ouvert avant une mise à jour des consignes : clos, pas de réponse', async ({
+    assert,
+  }) => {
+    useAi(null)
+    await openThread({ promptVersion: null })
+    const advice = await app.container.make(Advice)
+    const { io, sent } = fakeIO()
+    await advice.onMessage(message({ content: 'Et le mois dernier ?' }), io)
+
+    assert.lengthOf(requests, 0)
+    assert.lengthOf(sent, 0)
+    const thread = await AdviceThread.findByOrFail('threadId', '900000000000000001')
+    assert.equal(thread.status, 'closed')
+    assert.match(notifier.sent[0].content ?? '', /mis à jour|updated/)
+    assert.deepEqual(notifier.archived, ['900000000000000001'])
   })
 
   test('IA indisponible : message traduit dans le fil, historique inchangé', async ({ assert }) => {
@@ -774,6 +833,7 @@ test.group('Advice · commande et verrou', (group) => {
       ],
       closedNoticeSent: false,
       lastActivityAt: DateTime.now(),
+      promptVersion: PROMPT_VERSION,
     })
     const advice = await app.container.make(Advice)
     const first = fakeIO()

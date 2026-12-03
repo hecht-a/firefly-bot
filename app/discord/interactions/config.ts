@@ -363,6 +363,7 @@ const subcommandHandlers: Record<string, Handler> = {
     const ai = await current('ai')
     const client = await app.container.make(AiClient)
     const spent = (await client.monthSpendMicroUsd()) / MICRO_USD
+    const breakdown = await client.monthBreakdown()
     return embedsReply([
       {
         title: tr.t('config.ai.title'),
@@ -381,6 +382,24 @@ const subcommandHandlers: Record<string, Handler> = {
             }),
             tr
           ),
+          ...(breakdown.length
+            ? [
+                field(
+                  tr.t('config.ai.breakdown'),
+                  breakdown
+                    .map((b) =>
+                      tr.t('config.ai.breakdownLine', {
+                        usage: tr.t(`config.ai.usages.${b.usage}`),
+                        calls: b.calls,
+                        cost: usd(b.costMicroUsd / MICRO_USD, tr),
+                        cache: tr.percent(b.cacheReadShare),
+                      })
+                    )
+                    .join('\n'),
+                  tr
+                ),
+              ]
+            : []),
           field(tr.t('config.labels.ai'), describeAi(ai, tr), tr),
         ],
       },

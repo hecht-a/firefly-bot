@@ -32,6 +32,11 @@ export const MAX_TRANSACTIONS = 100
 /** Plage maximale de `search_transactions`, en jours. */
 export const MAX_RANGE_DAYS = 366
 const DESCRIPTION_MAX_CHARS = 80
+/** Regroupements de `search_transactions` (totaux calculés par le bot). */
+export const GROUP_BY = ['merchant', 'category', 'budget', 'month'] as const
+export type GroupBy = (typeof GROUP_BY)[number]
+/** Groupes renvoyés au plus. */
+export const MAX_GROUPS = 50
 
 /** Entrée refusée : renvoyée au modèle comme `tool_result` en erreur. */
 export class ToolInputError extends Error {
@@ -68,7 +73,7 @@ export const ADVICE_TOOLS: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: 'search_transactions',
-    description: `Transactions between two dates (inclusive, at most ${MAX_RANGE_DAYS} days apart), optionally filtered by type, budget, category or merchant (case-insensitive). Returns the count and total of all matches, and at most ${MAX_TRANSACTIONS} transactions (the largest ones when there are more, with truncated: true). Amounts are positive; the type tells the direction.`,
+    description: `Transactions between two dates (inclusive, at most ${MAX_RANGE_DAYS} days apart), optionally filtered by type, budget, category or merchant (case-insensitive). Returns the count and total of all matches, and at most ${MAX_TRANSACTIONS} transactions (the largest ones when there are more, with truncated: true). With group_by, returns exact totals per group computed by the bot instead of the transactions: prefer it for sums, rankings and comparisons (where the money goes, top merchants, spending per month). Amounts are positive; the type tells the direction.`,
     input_schema: {
       type: 'object',
       properties: {
@@ -94,6 +99,11 @@ export const ADVICE_TOOLS: Anthropic.Beta.BetaTool[] = [
           type: 'string',
           description:
             'Merchant name or keyword, matched against the merchant and the description.',
+        },
+        group_by: {
+          type: 'string',
+          enum: [...GROUP_BY],
+          description: `Return totals per merchant, category, budget or month (largest first, at most ${MAX_GROUPS} groups) instead of transactions.`,
         },
       },
       required: ['start', 'end'],
@@ -197,6 +207,18 @@ export function parseTransactionSearch(raw: unknown): TransactionSearch {
   }
 }
 
+/**
+ * Regroupement demandé à `search_transactions` (absent : lignes détaillées).
+ */
+export function parseGroupBy(raw: unknown): GroupBy | undefined {
+  const value = optionalString(asInput(raw), 'group_by')
+  if (value === undefined) return undefined
+  if (!GROUP_BY.includes(value as GroupBy)) {
+    throw new ToolInputError('group_by must be merchant, category, budget or month')
+  }
+  return value as GroupBy
+}
+
 /* ------------------------------------------------------------------ */
 /* Filtres et mise en forme (fonctions pures)                          */
 /* ------------------------------------------------------------------ */
@@ -224,6 +246,45 @@ export function transactionsResult(matches: Transaction[]) {
       merchant: redact((t.type === 'deposit' ? t.source_name : t.destination_name) ?? '-'),
       budget: t.budget_name ? redact(t.budget_name) : null,
       category: t.category_name ? redact(t.category_name) : null,
+    })),
+  }
+}
+
+const counterpartyOf = (t: Transaction) =>
+  (t.type === 'deposit' ? t.source_name : t.destination_name) ?? '-'
+
+const GROUP_KEYS: Record<GroupBy, (t: Transaction) => string> = {
+  merchant: counterpartyOf,
+  category: (t) => t.category_name ?? '(none)',
+  budget: (t) => t.budget_name ?? '(none)',
+  month: (t) => t.date.slice(0, 7),
+}
+
+/**
+ * Totaux par groupe, calculés par le bot : le modèle n'additionne rien
+ * lui-même (plus fiable) et lit quelques lignes au lieu de 100 (moins cher).
+ */
+export function groupedResult(matches: Transaction[], groupBy: GroupBy) {
+  const groups = new Map<string, { count: number; total: number }>()
+  for (const t of matches) {
+    const key = GROUP_KEYS[groupBy](t)
+    const group = groups.get(key) ?? { count: 0, total: 0 }
+    group.count += 1
+    group.total += amountOf(t)
+    groups.set(key, group)
+  }
+  const sorted = [...groups.entries()].sort((a, b) =>
+    groupBy === 'month' ? a[0].localeCompare(b[0]) : b[1].total - a[1].total
+  )
+  return {
+    count: matches.length,
+    total: round2(matches.reduce((sum, t) => sum + amountOf(t), 0)),
+    group_by: groupBy,
+    truncated: sorted.length > MAX_GROUPS,
+    groups: sorted.slice(0, MAX_GROUPS).map(([key, g]) => ({
+      [groupBy]: redact(key),
+      count: g.count,
+      total: round2(g.total),
     })),
   }
 }
@@ -262,7 +323,7 @@ export default class AdviceTools {
       case 'get_budgets':
         return this.getBudgets(monthInput(input, false))
       case 'search_transactions':
-        return this.searchTransactions(parseTransactionSearch(input))
+        return this.searchTransactions(parseTransactionSearch(input), parseGroupBy(input))
       case 'get_balances':
         return this.getBalances()
       case 'get_subscriptions':
@@ -294,13 +355,14 @@ export default class AdviceTools {
     }
   }
 
-  private async searchTransactions(search: TransactionSearch) {
+  private async searchTransactions(search: TransactionSearch, groupBy?: GroupBy) {
     const all = await this.firefly.listTransactions({
       type: search.type,
       start: search.start,
       end: search.end,
     })
-    return transactionsResult(filterTransactions(all, search))
+    const matches = filterTransactions(all, search)
+    return groupBy ? groupedResult(matches, groupBy) : transactionsResult(matches)
   }
 
   private async getBalances() {

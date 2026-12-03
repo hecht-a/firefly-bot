@@ -40,6 +40,10 @@ export default class AdviceThread extends BaseModel {
   @column({ consume: (value) => Boolean(value) })
   declare closedNoticeSent: boolean
 
+  /** Version des consignes et outils à l'ouverture (`PROMPT_VERSION`). */
+  @column()
+  declare promptVersion: string | null
+
   @column.dateTime()
   declare lastActivityAt: DateTime
 

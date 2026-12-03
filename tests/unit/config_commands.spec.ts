@@ -226,13 +226,21 @@ test.group('/config', (group) => {
         ({
           isConfigured: false,
           monthSpendMicroUsd: async () => 1_234_567,
+          monthBreakdown: async () => [
+            { usage: 'advice', calls: 3, costMicroUsd: 1_000_000, cacheReadShare: 0.82 },
+          ],
         }) as unknown as AiClient
     )
     const fields = embed(await run(config, 'ai-show')).fields!
     assert.include(fields[0].value, 'ANTHROPIC_API_KEY non défini')
     assert.equal(fields[1].value, '1,23 $US sur un plafond de 10,00 $US')
-    assert.include(fields[2].value, '✅ Questions (/conseil) · Claude Opus 5.5')
-    assert.include(fields[2].value, 'Anomalies : 2,5 × la médiane, doublons sur 2 j')
+    assert.equal(fields[2].name, 'Détail du mois')
+    // Espaces insécables du formatage français ramenés à des espaces simples.
+    const line = fields[2].value.replace(/\s/g, ' ')
+    assert.include(line, 'Questions (/conseil) : 3 appels · 1,00 $US · cache 82')
+    assert.match(line, /%$/)
+    assert.include(fields[3].value, '✅ Questions (/conseil) · Claude Opus 5.5')
+    assert.include(fields[3].value, 'Anomalies : 2,5 × la médiane, doublons sur 2 j')
   })
 
   test('/config : 25 sous-commandes au plus', ({ assert }) => {

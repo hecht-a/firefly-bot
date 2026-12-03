@@ -9,7 +9,8 @@
   "closed": {
     "inactive": "🔒 Thread closed after {hours} h without a message.",
     "limit": "🔒 Limit of {max} exchanges reached: thread closed. Run `/advice ask` to continue.",
-    "notes": "{count, plural, =0 {Nothing to remember from this conversation.} one {# note kept in memory (`/advice forget` to erase).} other {# notes kept in memory (`/advice forget` to erase).}}"
+    "notes": "{count, plural, =0 {Nothing to remember from this conversation.} one {# note kept in memory (`/advice forget` to erase).} other {# notes kept in memory (`/advice forget` to erase).}}",
+    "updated": "🔄 The bot was updated: this thread cannot continue. Run `/advice ask` to carry on."
   },
   "emptyQuestion": "The question is empty.",
   "noThread": "Run this command in a text channel of the server: the conversation takes place in a thread.",
